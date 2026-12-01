@@ -15,7 +15,7 @@ This audit is four files with the same facts: **report.md** (this file), **repor
 
 ## Summary
 
-- Files inspected: 415
+- Files inspected: 417
 - Test files detected: 1
 - CI workflows detected: 3
 - Manifests detected: 1

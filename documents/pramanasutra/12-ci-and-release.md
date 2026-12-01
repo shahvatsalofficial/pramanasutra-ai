@@ -75,17 +75,25 @@ The site URL is `https://shahvatsalofficial.github.io/pramanasutra-ai/`.
 
 ## Releasing this project
 
-1. Update `package.json`, `CHANGELOG.md` and `CITATION.cff` to the same version.
-2. `node --test tests/cli.test.mjs`
-3. `node scripts/generate-proof.mjs`
-4. `node scripts/build-docs.mjs`
-5. Read `documents/pramanasutra/audit/report.md`. If the gate is not what you expect, stop.
-6. Commit, push to `main`.
-7. Wait until the required CI workflow is green. Do not claim macOS CI passed.
-8. On npm, as user `shahvatsal`, add a trusted publisher for `shahvatsalofficial/pramanasutra-ai` workflow file `publish.yml`. Do this once.
-9. `gh release create vX.Y.Z` with the changelog as notes. That event runs `publish.yml`.
+This is the one release process. It is the same for Claude Code, Cursor, Antigravity and a person. A release happens only when the owner asks, from an up to date `main`.
 
-npm name is the unscoped package `pramanasutra`. `@shahvatsal/pramanasutra@0.3.1` was published and then deleted so the install name would not show that scope. `@vatsalshah/pramanasutra` still returns 404. Local `npm publish` asks for 2FA. `publish.yml` runs only when a GitHub Release is published, uses `id-token: write`, and does not store an npm token. Connect that workflow on npm for the package `pramanasutra` before the first release, or the job fails authentication. `ci.yml` must not publish.
+| Step | Who | Action |
+|---|---|---|
+| 1 | Tool | `git pull --ff-only`, then branch `<tool>/release-X.Y.Z` |
+| 2 | Tool | Write the `## X.Y.Z - YYYY-MM-DD` entry in `CHANGELOG.md` |
+| 3 | Tool | `npm run release:prep -- X.Y.Z`. It bumps the version, rebuilds diagrams, proof and the site, and runs the tests. It does not commit or publish |
+| 4 | Tool | Read `git diff` and `documents/pramanasutra/audit/report.md`. Stop if the gate is not what you expect |
+| 5 | Tool | Commit, push the branch, open a pull request |
+| 6 | Owner | Merge when CI is green. Do not claim macOS passed |
+| 7 | Tool or owner | `gh release create vX.Y.Z --target main` with the changelog entry as notes. This runs `publish.yml` |
+| 8 | Tool | Check `gh run list -w Publish`, `npm view pramanasutra version` and the Pages site |
+| 9 | Tool | Update `CONTEXT.md` |
+
+Step 7 publishes only after the owner has added, once, a trusted publisher on npm for the package `pramanasutra`: repository `shahvatsalofficial/pramanasutra-ai`, workflow `publish.yml`. Until `CONTEXT.md` says that is done, do not create the release first. The owner runs `npm publish` in their own terminal and approves the 2FA prompt, and the GitHub Release is skipped or its Publish run is expected to fail. A hand publish carries no provenance attestation.
+
+npm name is the unscoped package `pramanasutra`. `@shahvatsal/pramanasutra@0.3.1` was published and then deleted so the install name would not show that scope. `publish.yml` runs only when a GitHub Release is published, uses `id-token: write`, and does not store an npm token. `ci.yml` must not publish.
+
+If a release is wrong, do not reuse the number. Fix, bump to the next patch and release again.
 
 ## What this project will not automate
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- One shared `AGENTS.md` for Claude Code, Cursor and Antigravity, `CONTEXT.md` for current state, and `npm run release:prep`. No CLI behavior changed.
+
 ## 0.3.7 - 2026-11-24
 
 ### Changed

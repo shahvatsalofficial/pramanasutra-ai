@@ -13,7 +13,7 @@
     "aiInference": "not-run"
   },
   "inventory": {
-    "fileCount": 415,
+    "fileCount": 417,
     "testFiles": [
       "tests/cli.test.mjs"
     ],
