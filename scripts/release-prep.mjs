@@ -15,7 +15,9 @@ if (!/^\d+\.\d+\.\d+$/.test(next ?? '')) fail('give a version, for example: npm 
 const current = JSON.parse(read('package.json')).version;
 const newer = next.localeCompare(current, undefined, { numeric: true }) > 0;
 if (!newer && next !== current) fail(`${next} is older than the current ${current}`);
-if (!new RegExp(`^## ${next.replaceAll('.', '\\.')} - \\d{4}-\\d{2}-\\d{2}`, 'm').test(read('CHANGELOG.md'))) {
+// Plain string match: no regular expression is built from the argument.
+const heading = `## ${next} - `;
+if (!read('CHANGELOG.md').split('\n').some((l) => l.startsWith(heading) && /^\d{4}-\d{2}-\d{2}\s*$/.test(l.slice(heading.length)))) {
   fail(`write the "## ${next} - YYYY-MM-DD" entry in CHANGELOG.md first`);
 }
 
