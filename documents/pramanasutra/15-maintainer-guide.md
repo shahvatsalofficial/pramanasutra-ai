@@ -71,7 +71,7 @@ Do not commit `reports/` or `pramanasutra-reports/`. They are gitignored local o
 
 ## Working with several AI tools
 
-`AGENTS.md` holds the rules for Claude Code, Cursor and Antigravity. `CLAUDE.md` only imports it. `CONTEXT.md` holds current state and open items. Edit those two, and do not add per-tool copies of the rules.
+`AGENTS.md` holds the rules for Claude Code, Cursor and Antigravity. `CLAUDE.md` only imports it. Current state and open items live in `../steering/pramanasutra.md` at the workspace root. That steering file is gitignored. Do not commit it, and do not add per-tool copies of the rules.
 
 ## Reviewing someone else's change
 

@@ -1,3 +1,7 @@
+# Knowledge base lives in the workspace steering/ folder and must not be committed.
+CONTEXT.md
+/steering/
+
 node_modules/
 dist/
 reports/

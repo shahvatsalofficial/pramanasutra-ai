@@ -217,7 +217,7 @@ function topbar(active) {
 <div class="search"><label class="sr" for="q">Search documentation</label>${ICON.search}<input id="q" type="search" placeholder="Search the docs" autocomplete="off" aria-controls="results" aria-expanded="false"><kbd aria-hidden="true">/</kbd><ul id="results" role="listbox" hidden></ul></div>
 <button class="icon-btn theme-btn" type="button" aria-label="Switch to dark theme" aria-pressed="false"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
 <a class="icon-btn gh" href="${REPO}" rel="noopener" aria-label="GitHub repository">${ICON.github}</a>
-</div>
+  </div>
 </header>`;
 }
 
@@ -265,7 +265,7 @@ ${next ? `<a class="next" href="${next.out}"><span>Next</span><b>${esc(next.titl
 <p class="edit"><a href="${REPO}/blob/main/documents/pramanasutra/${d.file}" rel="noopener">View this page's source on GitHub</a></p>
 </main>
 ${toc}
-</div>
+  </div>
 ${footer()}
 <script>window.__DOCS_INDEX__=${JSON.stringify(searchIndex).replace(/</g, '\\u003c')};</script>
 <script>${JS}</script>
@@ -303,7 +303,7 @@ function landing() {
     ['lock', 'Safe by design', 'Read-only on your project. Symbolic links are skipped. Every value in a report is escaped. No network calls.'],
     ['plug', 'Works with your AI IDE', 'Seventeen portable skills for Claude Code, Cursor, Codex, GitHub Copilot and Gemini CLI. No extra API key.']
   ].map(([ic, t, p]) => `<article class="feat"><span class="feat-ic">${ICON[ic]}</span><h3>${t}</h3><p>${p}</p></article>`).join('');
-  const faq = [
+const faq = [
     ['Does it run my tests?', 'No. You run them with your own tool and hand over the result as an evidence file. The report states that the tool did not execute tests.'],
     ['Can it approve a release?', 'No. The best result is READY_FOR_HUMAN_APPROVAL, and the gate always records automatedDeploymentAuthorized: false. A person decides.'],
     ['Is a passing JSON file proof?', 'No. The report labels evidence none, unbound or ci-environment. None of those is a signature, and a person can still type the file by hand.'],

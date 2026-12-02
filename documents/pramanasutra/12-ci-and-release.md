@@ -87,9 +87,9 @@ This is the one release process. It is the same for Claude Code, Cursor, Antigra
 | 6 | Owner | Merge when CI is green. Do not claim macOS passed |
 | 7 | Tool or owner | `gh release create vX.Y.Z --target main` with the changelog entry as notes. This runs `publish.yml` |
 | 8 | Tool | Check `gh run list -w Publish`, `npm view pramanasutra version` and the Pages site |
-| 9 | Tool | Update `CONTEXT.md` |
+| 9 | Tool | Update `../steering/pramanasutra.md`. Do not commit it |
 
-Step 7 publishes only after the owner has added, once, a trusted publisher on npm for the package `pramanasutra`: repository `shahvatsalofficial/pramanasutra-ai`, workflow `publish.yml`. Until `CONTEXT.md` says that is done, do not create the release first. The owner runs `npm publish` in their own terminal and approves the 2FA prompt, and the GitHub Release is skipped or its Publish run is expected to fail. A hand publish carries no provenance attestation.
+Step 7 publishes only after the owner has added, once, a trusted publisher on npm for the package `pramanasutra`: repository `shahvatsalofficial/pramanasutra-ai`, workflow `publish.yml`. Until the steering file says that is done, do not create the release first. The owner runs `npm publish` in their own terminal and approves the 2FA prompt, and the GitHub Release is skipped or its Publish run is expected to fail. A hand publish carries no provenance attestation.
 
 npm name is the unscoped package `pramanasutra`. `@shahvatsal/pramanasutra@0.3.1` was published and then deleted so the install name would not show that scope. `publish.yml` runs only when a GitHub Release is published, uses `id-token: write`, and does not store an npm token. `ci.yml` must not publish.
 
