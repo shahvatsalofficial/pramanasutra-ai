@@ -65,9 +65,13 @@ node scripts/build-docs.mjs
 
 ## Release
 
-Follow [CI and release](12-ci-and-release.md). Version strings that must move together: `package.json`, `CHANGELOG.md`, `CITATION.cff`. The CLI reads the version from `package.json` at runtime, so the help text does not have its own copy. The docs site prints `package.json` too.
+Follow "Releasing this project" in [CI and release](12-ci-and-release.md). Use `npm run release:prep -- X.Y.Z`; do not bump versions by hand.
 
 Do not commit `reports/` or `pramanasutra-reports/`. They are gitignored local output. Do commit `documents/pramanasutra/audit` and `samples`, because those are the public proof.
+
+## Working with several AI tools
+
+`AGENTS.md` holds the rules for Claude Code, Cursor and Antigravity. `CLAUDE.md` only imports it. Current state and open items live in `../steering/pramanasutra.md` at the workspace root. That steering file is gitignored. Do not commit it, and do not add per-tool copies of the rules.
 
 ## Reviewing someone else's change
 
