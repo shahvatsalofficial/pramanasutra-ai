@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { classifyEvidence } from './evidence.mjs';
+import { classifyEvidence, readRegular } from './evidence.mjs';
 import { DEFAULT_POLICY } from './policy.mjs';
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'venv', 'dist', 'build', 'target', 'coverage', '.next', '.nuxt', '.turbo', '.cache', 'reports', 'pramanasutra-reports', '.idea', '.gradle', 'vendor', 'bin', 'obj']);
@@ -26,12 +26,11 @@ function finding(ruleId, severity, confidence, title, description, evidence, rec
 function isTestFile(rel) { return TEST_PATH.test(rel) || TEST_NAME.test(rel); }
 function loadIgnore(root) {
   const file = path.join(root, '.pramanasutraignore');
-  let info;
-  try { info = fs.lstatSync(file); } catch { return []; }
-  if (!info.isFile() || info.isSymbolicLink()) throw new Error('.pramanasutraignore must be a regular file (not a symlink)');
-  if (info.size > 100_000) throw new Error('.pramanasutraignore is too large');
+  let text;
+  try { text = readRegular(file, 100_000, '.pramanasutraignore must be a regular file (not a symlink)', '.pramanasutraignore is too large').toString('utf8'); }
+  catch (e) { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return []; throw e; }
   const rules = [];
-  for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     if (line.includes('..') || line.startsWith('/') || line.startsWith('\\') || line.includes('\0')) throw new Error(`Unsafe .pramanasutraignore entry: ${line}`);
@@ -100,15 +99,12 @@ export function scanProject(target, options = {}) {
   for (const rel of testFiles) {
     if (!SOURCE_EXT.test(rel)) continue;
     const full=path.join(targetPath,...rel.split('/'));
-    let size;
-    try { size=fs.statSync(full).size; } catch { continue; }
-    if (size > MAX_SOURCE_SIZE) { oversizedFiles++; continue; }
     let lines;
     try {
-      const buf = fs.readFileSync(full);
+      const buf = readRegular(full, MAX_SOURCE_SIZE);
       if (buf.includes(0)) { binaryFiles++; continue; }
       lines = buf.toString('utf8').split(/\r?\n/);
-    } catch { continue; }
+    } catch (e) { if (e.code === 'TOO_BIG') oversizedFiles++; continue; }
     for (let i=0; i<lines.length; i++) {
       const line=lines[i];
       // Deliberately small heuristic rule set. Not a language parser.

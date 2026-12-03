@@ -45,12 +45,15 @@ if (passed === null || failed === null || test.status === null) {
       workflow: process.env.GITHUB_WORKFLOW
     };
   }
-  const evPath = path.join(os.tmpdir(), `pramanasutra-ci-evidence-${process.pid}.json`);
+  // A private directory: a predictable name in the shared temp folder could be planted in advance.
+  const evDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pramanasutra-ci-'));
+  const evPath = path.join(evDir, 'evidence.json');
   fs.writeFileSync(evPath, JSON.stringify(evidence));
   const gate = spawnSync(process.execPath, [
     path.join(root, 'packages', 'cli', 'bin', 'pramanasutra.mjs'),
     'release-check', '--path', root, '--evidence', evPath, '--out', path.join(root, 'reports', 'ci')
   ], { cwd: root, encoding: 'utf8' });
+  fs.rmSync(evDir, { recursive: true, force: true });
   process.stdout.write(gate.stdout || '');
   process.stderr.write(gate.stderr || '');
   console.log(`Evidence used by the gate: passed=${passed} failed=${failed} skipped=${evidence.skipped} exit=${test.status}`);

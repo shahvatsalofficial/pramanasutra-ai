@@ -5,13 +5,28 @@ const SOURCES = new Set(['local-executed', 'ci-ingested', 'external-unverified']
 const MAX_EVIDENCE_BYTES = 1_000_000;
 const count = (v) => Number.isInteger(v) && v >= 0;
 
+/**
+ * Reads a regular file through one descriptor, so what is checked is what is read.
+ * Symbolic links are refused. O_NONBLOCK keeps a named pipe from hanging the open.
+ */
+export function readRegular(file, maxBytes, notRegular = 'Not a regular file', tooBig = 'File is too large') {
+  let fd;
+  try { fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0)); }
+  catch (e) { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') throw e; throw new Error(notRegular); }
+  try {
+    const info = fs.fstatSync(fd);
+    // Windows has no O_NOFOLLOW, so the link itself is checked after the open.
+    if (!info.isFile() || fs.lstatSync(file).isSymbolicLink()) throw new Error(notRegular);
+    if (info.size > maxBytes) throw Object.assign(new Error(tooBig), { code: 'TOO_BIG' });
+    return fs.readFileSync(fd);
+  } finally { fs.closeSync(fd); }
+}
+
 export function loadEvidence(file) {
   const resolved = path.resolve(file);
-  const info = fs.lstatSync(resolved);
-  if (!info.isFile() || info.isSymbolicLink()) throw new Error('--evidence must be a regular file (not a symlink)');
-  if (info.size > MAX_EVIDENCE_BYTES) throw new Error(`Evidence file exceeds ${MAX_EVIDENCE_BYTES} bytes`);
+  const text = readRegular(resolved, MAX_EVIDENCE_BYTES, '--evidence must be a regular file (not a symlink)', `Evidence file exceeds ${MAX_EVIDENCE_BYTES} bytes`).toString('utf8');
   let data;
-  try { data = JSON.parse(fs.readFileSync(resolved, 'utf8')); }
+  try { data = JSON.parse(text); }
   catch (e) { throw new Error(`Evidence is not valid JSON: ${e.message}`); }
   return validateEvidence(data);
 }

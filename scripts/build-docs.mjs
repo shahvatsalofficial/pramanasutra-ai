@@ -15,7 +15,7 @@ const CSS = readFileSync(path.join(root, 'scripts', 'docs-site.css'), 'utf8');
 const JS = readFileSync(path.join(root, 'scripts', 'docs-site.js'), 'utf8');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = (s) => s.toLowerCase().replace(/&[a-z]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 function rewrite(href) {
   if (/^(https?:|mailto:|#)/.test(href)) return href;
