@@ -27,7 +27,7 @@ for (const f of files) {
     }
   }
   if (/^docs\/[^/]+\.html$/.test(f)) {
-    for (const [, url] of read(f).replace(/<script[\s\S]*?<\/script>/g, '').matchAll(/(?:href|src)="([^"]+)"/g)) {
+    for (const [, url] of read(f).matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (/^(https?:|mailto:|data:|#)/.test(url)) continue;
       const target = url.split('#')[0];
       if (target && !existsSync(path.join(root, 'docs', target))) problems.push(`${f}: broken link ${url}`);
