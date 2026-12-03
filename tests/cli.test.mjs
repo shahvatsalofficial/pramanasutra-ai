@@ -142,7 +142,7 @@ test('verify rejects malformed evidence and accepts valid evidence',()=>temp(fol
 }));
 test('version and --version print the package version',()=>{
   const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
-  assert.match(run(['version']).stdout, new RegExp(version.replace(/\./g,'\\.')));
+  assert.ok(run(['version']).stdout.includes(version));
   assert.equal(run(['--version']).status, 0);
   assert.equal(run(['--help']).status, 0);
 });
@@ -266,7 +266,7 @@ test('skills: unique names, frontmatter matches folder, non-empty workflow, no n
   for(const n of listAgents()){
     const c=fs.readFileSync(path.join(root,'.agents','skills',n,'SKILL.md'),'utf8');
     assert.ok(c.startsWith('---\n')||c.startsWith('---\r\n'),n);assert.ok(!names.has(n));names.add(n);
-    assert.match(c,new RegExp(`^name: ${n}\s*$`,'m'));    assert.match(c,/## Safe workflow/);assert.match(c,/never (?:fabricate|claim|approve)|Never/i);
+    assert.match(c,new RegExp(`^name: ${n}\\s*$`,'m'));assert.match(c,/## Safe workflow/);assert.match(c,/never (?:fabricate|claim|approve)|Never/i);
   }
   const workflows=listAgents().map(n=>fs.readFileSync(path.join(root,'.agents','skills',n,'SKILL.md'),'utf8').split('## Safe workflow')[1]);
   assert.equal(new Set(workflows).size,workflows.length);
@@ -309,3 +309,16 @@ test('help says scan does not fail the build',()=>{
   assert.equal(res.status,0);
   assert.match(res.stdout,/scan and release-check use the same exit codes/);
 });
+
+test('markdown escapes a backslash before a pipe so a table cell cannot be broken',()=>temp(folder=>{
+  put(folder,'tests/a.test.js','test("x",()=>{});');
+  const r=scanProject(folder);r.releaseGate=evaluateGate(r);r.releaseGate.reasons=['a\\|b'];
+  assert.ok(markdown(r).includes('a\\\\\\|b'));
+}));
+test('a directory or an oversized file is refused as policy or evidence',()=>temp(folder=>{
+  put(folder,'big.json',' '.repeat(100_001));
+  for(const [flag,file,message] of [['--policy',folder,/regular file/],['--evidence',folder,/regular file/],['--policy',path.join(folder,'big.json'),/too large/]]){
+    const res=run(['release-check','--path',folder,flag,file,'--no-report']);
+    assert.equal(res.status,1);assert.match(res.stderr,message);
+  }
+}));

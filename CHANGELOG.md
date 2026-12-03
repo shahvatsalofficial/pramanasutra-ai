@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+- A backslash in report text is escaped in Markdown, so `\|` can no longer split a table cell.
+- Policy, evidence, ignore and test files are checked and read through one file descriptor; a swapped file or link cannot slip between the check and the read.
+- The CI gate writes its evidence in a private temporary directory.
+- A skill frontmatter test used a broken regular expression.
+
 ### Added
 - Workflows: Quality (repository rules, coverage floor, generated-file drift, package contents), Security (dependency review, gitleaks, zizmor), OpenSSF Scorecard. CodeQL also scans the workflows with the security-extended queries. Checkouts do not keep credentials.
 - One shared `AGENTS.md` for Claude Code, Cursor and Antigravity, and `npm run release:prep`. Current state lives in the gitignored workspace file `steering/pramanasutra.md`, not in this repository and not in ClickUp. No CLI behavior changed.

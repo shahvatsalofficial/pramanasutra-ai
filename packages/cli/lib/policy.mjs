@@ -1,5 +1,5 @@
-import fs from 'node:fs';
 import path from 'node:path';
+import { readRegular } from './evidence.mjs';
 
 export const DEFAULT_POLICY = Object.freeze({
   name: 'recommended', releaseRequiresExecutedEvidence: true, blockOnFocusedTests: true,
@@ -14,11 +14,9 @@ const MAX_POLICY_BYTES = 100_000;
 export function loadPolicy(file) {
   if (!file) return { ...DEFAULT_POLICY };
   const resolved = path.resolve(file);
-  const info = fs.lstatSync(resolved);
-  if (!info.isFile() || info.isSymbolicLink()) throw new Error('--policy must be a regular file (not a symlink)');
-  if (info.size > MAX_POLICY_BYTES) throw new Error('Policy file is too large');
+  const text = readRegular(resolved, MAX_POLICY_BYTES, '--policy must be a regular file (not a symlink)', 'Policy file is too large').toString('utf8');
   let data;
-  try { data = JSON.parse(fs.readFileSync(resolved, 'utf8')); } catch (e) { throw new Error(`Policy is not valid JSON: ${e.message}`); }
+  try { data = JSON.parse(text); } catch (e) { throw new Error(`Policy is not valid JSON: ${e.message}`); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Policy must be a JSON object');
   const errors = [];
   const policy = { ...DEFAULT_POLICY };
