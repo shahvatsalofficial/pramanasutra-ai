@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Workflows: Quality (repository rules, coverage floor, generated-file drift, package contents), Security (dependency review, gitleaks, zizmor), OpenSSF Scorecard. CodeQL also scans the workflows with the security-extended queries. Checkouts do not keep credentials.
 - One shared `AGENTS.md` for Claude Code, Cursor and Antigravity, and `npm run release:prep`. Current state lives in the gitignored workspace file `steering/pramanasutra.md`, not in this repository and not in ClickUp. No CLI behavior changed.
 
 ## 0.3.7 - 2026-11-24

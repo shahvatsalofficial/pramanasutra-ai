@@ -11,7 +11,10 @@
 |---|---|---|
 | `.github/workflows/ci.yml` | Ubuntu and Windows, Node 20, 22 and 24. Unit tests, `doctor`, then `scripts/ci-gate.mjs`. Does not publish | The CI badge on the README |
 | `.github/workflows/publish.yml` | On a GitHub Release: `npm test`, then `npm publish --provenance` for the unscoped package `pramanasutra` | None. It is not a required check |
-| `.github/workflows/codeql.yml` | CodeQL `javascript-typescript` on Ubuntu | CodeQL badge |
+| `.github/workflows/codeql.yml` | CodeQL `javascript-typescript` and `actions`, security-extended queries | CodeQL badge |
+| `.github/workflows/quality.yml` | `npm run quality`, coverage floor (lines 90, branches 70, functions 85), generated diagrams and site match their sources, `npm pack --dry-run` | None |
+| `.github/workflows/security.yml` | Dependency review on pull requests, gitleaks over history, zizmor over the workflows | None |
+| `.github/workflows/scorecard.yml` | OpenSSF Scorecard on `main` and weekly. It reports a score; it is not a gate and not a certification | None |
 | `.github/dependabot.yml` | Update PRs for Actions | None |
 
 `actions/checkout` and `actions/setup-node` are pinned to commit SHAs. Timeouts are 20 minutes. Concurrency cancels a superseded run on the same ref.
