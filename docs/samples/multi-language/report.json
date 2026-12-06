@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "product": "PramanaSutra AI",
-  "toolVersion": "0.3.7",
+  "toolVersion": "0.4.0",
   "generatedAt": "2026-11-06T00:00:00.000Z",
   "scannedPath": "multi-language",
   "capabilities": {
@@ -22,6 +22,7 @@
     "manifests": [],
     "ciWorkflows": [],
     "changedFiles": null,
+    "head": "718b4e9869aa6c9897bfac5cb6003a119e47828f",
     "skippedSymlinks": 0,
     "oversizedFiles": 0,
     "binaryFiles": 0,
@@ -30,7 +31,7 @@
   },
   "findings": [
     {
-      "id": "PS-SKIPPED_TEST-00003-pkg_b_test_go",
+      "id": "PS-SKIPPED_TEST-94da49c93652",
       "ruleId": "SKIPPED_TEST",
       "severity": "low",
       "confidence": "medium",
@@ -44,7 +45,7 @@
       "status": "observed"
     },
     {
-      "id": "PS-SKIPPED_TEST-00002-src_UserServiceTest_java",
+      "id": "PS-SKIPPED_TEST-d2e010360a78",
       "ruleId": "SKIPPED_TEST",
       "severity": "low",
       "confidence": "medium",
@@ -58,7 +59,7 @@
       "status": "observed"
     },
     {
-      "id": "PS-SKIPPED_TEST-00003-tests_test_api_py",
+      "id": "PS-SKIPPED_TEST-635f7ce8808f",
       "ruleId": "SKIPPED_TEST",
       "severity": "low",
       "confidence": "medium",
@@ -72,7 +73,7 @@
       "status": "observed"
     },
     {
-      "id": "PS-NO_CI-00000-_",
+      "id": "PS-NO_CI-97796b98f4df",
       "ruleId": "NO_CI",
       "severity": "medium",
       "confidence": "medium",
@@ -86,7 +87,7 @@
       "status": "observed"
     },
     {
-      "id": "PS-NO_LICENSE-00000-_",
+      "id": "PS-NO_LICENSE-c72e0052fb7b",
       "ruleId": "NO_LICENSE",
       "severity": "low",
       "confidence": "high",

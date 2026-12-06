@@ -1,12 +1,12 @@
 # Rule catalog
 
-<!-- summary: Every static rule PramanaSutra AI 0.3.7 can emit, with severity, what the line looks like, a committed sample, and the misses to expect. -->
+<!-- summary: Every static rule PramanaSutra AI 0.4.0 can emit, with severity, what the line looks like, a committed sample, and the misses to expect. -->
 
 Rules are regular expressions on a single line of a file already classified as a test. They are not ASTs. Confidence is `medium` unless noted. Status on a finding is `observed`, which means "the pattern matched", not "a test was executed".
 
 A line that is a string in the middle of other code does not match, because the pattern is anchored at the start of the line (after whitespace). A line that is only the declaration does match. That is why a fixture string inside `const fixture = 'test.only(...)'` is not a finding, and a real `test.only` line is.
 
-![The five rules, their severity and their effect on the gate](diagrams/rules-overview.svg)
+![The six rules, their severity and their effect on the gate](diagrams/rules-overview.svg)
 
 ## FOCUSED_TEST
 
@@ -15,11 +15,22 @@ A line that is a string in the middle of other code does not match, because the 
 | Severity | high |
 | Default gate | `NO_GO` when `blockOnFocusedTests` is true (the default) |
 | Why | A focused test runs one case and silently drops the rest. CI can be green and meaningless |
-| Matches | Line starts with optional `await`, then `describe.only(`, `test.only(`, `it.only(`, or `fit(`, `fdescribe(` |
+| Matches | Line starts with optional `await`, then `describe.only(`, `test.only(`, `it.only(`, `test.describe.only(`, `it.concurrent.only(`, `it.only.each(`, or `fit(`, `fit "`, `fdescribe(` |
 | Fix text | Remove `.only` / `fit` / `fdescribe`, then execute the full suite |
 | Sample | [samples/focused-test](samples/focused-test/report.md) |
 
-Does not match `test.only` split across two lines, a custom wrapper such as `only(test(`, or a focused test in a language outside the pattern (for example Rust `#[ignore]` is not this rule). A team that uses a helper named `test.only` for something else will get a false positive.
+Does not match `test.only` split across two lines, or a custom wrapper such as `only(test(`. Rust `#[ignore]` and C# `[Fact(Skip=...)]` are `SKIPPED_TEST`, not this rule. A team that uses a helper named `test.only` for something else will get a false positive.
+
+## IGNORED_TESTS
+
+| | |
+|---|---|
+| Severity | high |
+| Default gate | `NO_GO` |
+| Why | A `.pramanasutraignore` rule that names a test path, a test directory, or a glob can hide a focused test |
+| Matches | The ignore file, not a source line |
+| Fix text | Remove test paths from `.pramanasutraignore` |
+| Sample | No committed sample. The product ignore lists `fixtures/` and `examples/sample-app/`, which are not test-path names, so this rule does not fire on this repository |
 
 ## SKIPPED_TEST
 

@@ -1,6 +1,6 @@
 {
   "name": "pramanasutra",
-  "version": "0.3.7",
+  "version": "0.4.0",
   "description": "PramanaSutra AI: open-source AI QA, test automation and release-readiness agent skills for Claude Code, Cursor, Codex, GitHub Copilot and Gemini CLI, plus a keyless, offline, evidence-first CLI.",
   "keywords": [
     "qa",
@@ -36,6 +36,11 @@
     "url": "https://github.com/shahvatsalofficial/pramanasutra-ai/issues"
   },
   "type": "module",
+  "main": "./packages/cli/lib/scanner.mjs",
+  "exports": {
+    ".": "./packages/cli/lib/scanner.mjs",
+    "./package.json": "./package.json"
+  },
   "engines": {
     "node": ">=20"
   },
@@ -49,9 +54,6 @@
     "policies",
     "templates",
     "workflows",
-    "docs",
-    "documents",
-    "examples",
     "README.md",
     "LICENSE",
     "NOTICE",

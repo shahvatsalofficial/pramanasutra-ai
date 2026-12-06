@@ -5,13 +5,19 @@
       "tool": {
         "driver": {
           "name": "PramanaSutra AI",
-          "version": "0.3.7",
+          "version": "0.4.0",
           "informationUri": "https://github.com/shahvatsalofficial/pramanasutra-ai",
           "rules": [
             {
               "id": "NO_TESTS",
               "shortDescription": {
                 "text": "No tests discovered"
+              },
+              "fullDescription": {
+                "text": "No test files matched the starter's supported path conventions."
+              },
+              "help": {
+                "text": "Confirm test framework location; add and execute relevant tests."
               }
             }
           ]
@@ -24,11 +30,14 @@
           "message": {
             "text": "No tests discovered"
           },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "35c0577a8d3e07c09f630b7d1ae8b6578136875fe5393cf85417f3bf397175e7"
+          },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "."
+                  "uri": "pramanasutra-repository-root"
                 }
               }
             }

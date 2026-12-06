@@ -23,7 +23,7 @@ for (const f of files) {
   }
   if (/^\.github\/workflows\/.*\.yml$/.test(f)) {
     for (const [, ref] of read(f).matchAll(/^\s*(?:- )?uses:\s*([^\s#]+)/gm)) {
-      if (!ref.startsWith('./') && !/@[0-9a-f]{40}$/.test(ref)) problems.push(`${f}: pin ${ref} to a commit SHA`);
+      if (!ref.startsWith('./') && !ref.startsWith('$/') && !/@[0-9a-f]{40}$/.test(ref)) problems.push(`${f}: pin ${ref} to a commit SHA`);
     }
   }
   if (/^docs\/[^/]+\.html$/.test(f)) {

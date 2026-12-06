@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { loadEvidence } from '../packages/cli/lib/evidence.mjs';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
-import { escapeHtml, html, markdown } from '../packages/cli/lib/report.mjs';
+import { escapeHtml, html, markdown, sarif } from '../packages/cli/lib/report.mjs';
 import { installSkills, listAgents } from '../packages/cli/lib/installer.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -321,4 +321,88 @@ test('a directory or an oversized file is refused as policy or evidence',()=>tem
     const res=run(['release-check','--path',folder,flag,file,'--no-report']);
     assert.equal(res.status,1);assert.match(res.stderr,message);
   }
+}));
+test('focused forms from Playwright, Jest and Vitest block the gate',()=>temp(folder=>{
+  put(folder,'tests/a.test.js','test.describe.only("x", () => {});\nit.concurrent.only("y", () => {});\nit.only.each([1])("z", () => {});\n');
+  const report=scanProject(folder);
+  assert.equal(report.findings.filter(item=>item.ruleId==='FOCUSED_TEST').length,3);
+  assert.equal(evaluateGate(report).decision,'NO_GO');
+}));
+test('an ignore rule that hides a test folder cannot be READY',()=>temp(folder=>{
+  cleanProject(folder);
+  put(folder,'tests/hidden.test.js','test.only("x", () => {});\n');
+  put(folder,'.pramanasutraignore','tests/\n');
+  const report=scanProject(folder);
+  assert.ok(report.findings.some(item=>item.ruleId==='IGNORED_TESTS'));
+  assert.equal(report.inventory.partial,true);
+  assert.equal(evaluateGate(report,JSON.parse(evidenceDoc())).decision,'NO_GO');
+}));
+test('a glob ignore is applied',()=>temp(folder=>{
+  cleanProject(folder);
+  put(folder,'tests/keep.test.js','test("ok", () => {});\n');
+  put(folder,'.pramanasutraignore','tests/*.test.js\n');
+  const report=scanProject(folder);
+  assert.equal(report.inventory.testFiles.length,0);
+  assert.ok(report.findings.some(item=>item.ruleId==='IGNORED_TESTS'));
+}));
+test('tests under src/reports are scanned',()=>temp(folder=>{
+  put(folder,'src/reports/__tests__/a.test.js','test.only("x", () => {});\n');
+  put(folder,'LICENSE','MIT\n');
+  put(folder,'.github/workflows/ci.yml','name: CI\n');
+  const report=scanProject(folder);
+  assert.ok(report.findings.some(item=>item.ruleId==='FOCUSED_TEST'));
+}));
+test('future, stale and other-commit evidence cannot be READY',()=>temp(folder=>{
+  cleanProject(folder);
+  const future=evidenceDoc({executedAt:'2999-01-01T00:00:00.000Z'});
+  const stale=evidenceDoc({executedAt:'2020-01-01T00:00:00.000Z'});
+  put(folder,'ev.json',future);
+  assert.equal(run(['release-check','--path',folder,'--evidence',path.join(folder,'ev.json'),'--no-report']).status,3);
+  put(folder,'ev.json',stale);
+  assert.equal(run(['release-check','--path',folder,'--evidence',path.join(folder,'ev.json'),'--no-report']).status,3);
+}));
+test('C# skip, Rust ignore and RSpec focus are visible',()=>temp(folder=>{
+  put(folder,'tests/ATests.cs','[Fact(Skip = "later")]\npublic void A() {}\n');
+  put(folder,'tests/lib.rs','#[ignore]\nfn hidden() {}\n');
+  put(folder,'spec/user_spec.rb','fit "only this" do\nend\n');
+  const report=scanProject(folder);
+  assert.ok(report.findings.some(item=>item.ruleId==='SKIPPED_TEST' && item.evidence.path.endsWith('.cs')));
+  assert.ok(report.findings.some(item=>item.ruleId==='SKIPPED_TEST' && item.evidence.path.endsWith('.rs')));
+  assert.ok(report.findings.some(item=>item.ruleId==='FOCUSED_TEST' && item.evidence.path.endsWith('.rb')));
+}));
+test('a backtick in a file name cannot break the Markdown code span',()=>temp(folder=>{
+  put(folder,'tests/a].test.js','test("x", () => {});\n');
+  const hostile='tests/a`](evil).test.js';
+  put(folder,hostile,'test("x", () => {});\n');
+  const report=scanProject(folder);
+  report.releaseGate=evaluateGate(report);
+  const md=markdown(report);
+  assert.ok(md.includes('``tests/a`](evil).test.js``'));
+}));
+test('SARIF repo findings do not use uri dot and carry a fingerprint',()=>temp(folder=>{
+  put(folder,'README.md','# x\n');
+  const report=scanProject(folder);
+  const body=sarif(report);
+  const repo=body.runs[0].results.find(item=>item.ruleId==='NO_TESTS');
+  assert.notEqual(repo.locations[0].physicalLocation.artifactLocation.uri,'.');
+  assert.ok(repo.partialFingerprints.primaryLocationLineHash);
+  assert.ok(body.runs[0].tool.driver.rules.some(rule=>rule.help && rule.help.text));
+}));
+test('--path= equals form and unknown command suggestion',()=>temp(folder=>{
+  cleanProject(folder);
+  const res=run(['scan',`--path=${folder}`,'--no-report']);
+  assert.equal(res.status,3,res.stderr);
+  const bad=run(['scna']);
+  assert.equal(bad.status,1);
+  assert.match(bad.stderr,/Did you mean "scan"/);
+}));
+test('--json without --out does not write a report folder',()=>temp(folder=>{
+  cleanProject(folder);
+  const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'pramanasutra-json-'));
+  try {
+    const res=spawnSync(process.execPath,[cli,'scan','--path',folder,'--json'],{encoding:'utf8',cwd});
+    assert.equal(res.status,3,res.stderr);
+    assert.equal(fs.existsSync(path.join(cwd,'pramanasutra-reports')),false);
+    JSON.parse(res.stdout);
+  } finally { fs.rmSync(cwd,{recursive:true,force:true}); }
 }));

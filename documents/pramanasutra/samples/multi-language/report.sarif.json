@@ -5,25 +5,43 @@
       "tool": {
         "driver": {
           "name": "PramanaSutra AI",
-          "version": "0.3.7",
+          "version": "0.4.0",
           "informationUri": "https://github.com/shahvatsalofficial/pramanasutra-ai",
           "rules": [
             {
               "id": "SKIPPED_TEST",
               "shortDescription": {
                 "text": "Skipped test found"
+              },
+              "fullDescription": {
+                "text": "A skipped test needs review before release."
+              },
+              "help": {
+                "text": "Confirm the skip is intended, tracked and does not conceal a required case."
               }
             },
             {
               "id": "NO_CI",
               "shortDescription": {
                 "text": "No recognized CI workflow discovered"
+              },
+              "fullDescription": {
+                "text": "No recognized CI configuration was found in the files scanned."
+              },
+              "help": {
+                "text": "Verify your CI configuration and enforce required test gates."
               }
             },
             {
               "id": "NO_LICENSE",
               "shortDescription": {
                 "text": "No license file at root"
+              },
+              "fullDescription": {
+                "text": "A recognized open-source license file was not found at the root."
+              },
+              "help": {
+                "text": "Review intended licensing and add the correct LICENSE file before publication."
               }
             }
           ]
@@ -35,6 +53,9 @@
           "level": "note",
           "message": {
             "text": "Skipped test found"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "94da49c936523e3120e55078082d3b5770125d681a719afdd34a63a6eec68e1b"
           },
           "locations": [
             {
@@ -55,6 +76,9 @@
           "message": {
             "text": "Skipped test found"
           },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "d2e010360a780043dea15cc776f881322fd839c2fd88ee81021a0364930cbc37"
+          },
           "locations": [
             {
               "physicalLocation": {
@@ -73,6 +97,9 @@
           "level": "note",
           "message": {
             "text": "Skipped test found"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "635f7ce8808f32a1dc7d3793641c425091ef1e5d8b7b149deeecb4e182f48722"
           },
           "locations": [
             {
@@ -93,11 +120,14 @@
           "message": {
             "text": "No recognized CI workflow discovered"
           },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "97796b98f4df81fe03001270b425be5e3172de1c0d09d7522669ff65fa20359a"
+          },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "."
+                  "uri": "pramanasutra-repository-root"
                 }
               }
             }
@@ -109,11 +139,14 @@
           "message": {
             "text": "No license file at root"
           },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "c72e0052fb7b4bfd15ba019447527a70bbe49a57d03110d3e39717ada8459398"
+          },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "."
+                  "uri": "pramanasutra-repository-root"
                 }
               }
             }

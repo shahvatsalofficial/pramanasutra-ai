@@ -66,10 +66,19 @@ export function validateEvidence(data) {
 }
 
 /** Summarize evidence for the gate. Only `local-executed` and `ci-ingested` evidence can count as verified. */
-export function classifyEvidence(evidence) {
+export function classifyEvidence(evidence, context = {}) {
   if (!evidence) return { state: 'absent', reasons: ['No executed-test evidence supplied (use --evidence).'] };
   if (evidence.failed > 0 || evidence.exitCode !== 0) return { state: 'failing', reasons: [`Supplied test evidence reports ${evidence.failed} failure(s), exit code ${evidence.exitCode}.`] };
   if (evidence.passed === 0) return { state: 'inconclusive', reasons: ['Supplied evidence reports zero passed tests.'] };
+  const total = evidence.passed + evidence.failed + (evidence.skipped || 0);
+  if (!Number.isSafeInteger(total)) return { state: 'inconclusive', reasons: ['Supplied evidence counts are not a safe integer total.'] };
   if (evidence.source === 'external-unverified') return { state: 'unverified', reasons: ['Evidence source is external-unverified; provenance is not established.'] };
+  const executed = Date.parse(evidence.executedAt);
+  const now = context.now === undefined ? Date.now() : (typeof context.now === 'number' ? context.now : Date.parse(context.now));
+  if (Number.isNaN(executed) || Number.isNaN(now)) return { state: 'inconclusive', reasons: ['Evidence executedAt could not be compared with the current time.'] };
+  if (executed > now + 24 * 60 * 60 * 1000) return { state: 'inconclusive', reasons: ['Evidence executedAt is in the future.'] };
+  if (now - executed > 120 * 24 * 60 * 60 * 1000) return { state: 'inconclusive', reasons: ['Evidence executedAt is older than 120 days.'] };
+  if (context.head && evidence.commit && evidence.commit !== context.head) return { state: 'inconclusive', reasons: ['Evidence commit does not match the scanned HEAD.'] };
+  if (context.head && evidence.github && evidence.github.sha && evidence.github.sha !== context.head) return { state: 'inconclusive', reasons: ['Evidence GitHub sha does not match the scanned HEAD.'] };
   return { state: 'passing', reasons: [] };
 }

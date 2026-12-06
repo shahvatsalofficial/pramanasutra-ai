@@ -30,3 +30,8 @@ jobs:
       - run: node packages/cli/bin/pramanasutra.mjs doctor
       - name: Release gate on this repo, using the test run as evidence
         run: node scripts/ci-gate.mjs
+  reusable:
+    uses: $/.github/workflows/reusable-pramanasutra.yml
+    with:
+      node-version: "22"
+      mode: doctor

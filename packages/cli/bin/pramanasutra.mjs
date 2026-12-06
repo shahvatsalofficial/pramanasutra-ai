@@ -4,7 +4,7 @@ import path from 'node:path';
 import { scanProject, evaluateGate } from '../lib/scanner.mjs';
 import { loadPolicy } from '../lib/policy.mjs';
 import { loadEvidence } from '../lib/evidence.mjs';
-import { writeReports } from '../lib/report.mjs';
+import { markdown, sarif, writeReports } from '../lib/report.mjs';
 import { supportedIdes, listAgents, installSkills } from '../lib/installer.mjs';
 
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version; } catch { return 'unknown'; } })();
@@ -13,8 +13,8 @@ Usage:
   pramanasutra version
   pramanasutra doctor [--json]
   pramanasutra agents list [--json]
-  pramanasutra scan --path <dir> [--changed] [--out <dir>] [--no-report] [--json]
-  pramanasutra release-check --path <dir> [--evidence <file>] [--policy <file>] [--changed] [--out <dir>] [--no-report] [--json]
+  pramanasutra scan --path <dir> [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
+  pramanasutra release-check --path <dir> [--evidence <file>] [--policy <file>] [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
   pramanasutra verify --evidence <file> [--json]
   pramanasutra init --ide <${supportedIdes.join('|')}|all> --target <existing-dir> [--force]
   pramanasutra help
@@ -22,14 +22,20 @@ Usage:
 Exit codes: 0 READY_FOR_HUMAN_APPROVAL or a non-gate command; 1 invalid input/error; 2 NO_GO; 3 REVIEW_REQUIRED.
 Every scan and release-check writes report.md, report.html, report.json and report.sarif.json unless you pass --no-report.
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
-Default directory: ./pramanasutra-reports. Change it with --out. --changed lists git diff names. It does not choose tests.
+Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy']);
-const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed']);
+const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on']);
+const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed','--quiet']);
+const COMMANDS = ['version','doctor','agents','scan','release-check','verify','init','help'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
     const word=raw[i];
+    const eq = word.indexOf('=');
+    if (eq > 2 && word.startsWith('--') && OPTION_VALUE.has(word.slice(0, eq))) {
+      flags[word.slice(2, eq)] = word.slice(eq + 1);
+      continue;
+    }
     if(OPTION_FLAG.has(word)) {flags[word.slice(2)]=true;continue;}
     if(OPTION_VALUE.has(word)) {
       if(!raw[i+1] || raw[i+1].startsWith('--')) throw new Error(`Missing value for ${word}`);
@@ -40,6 +46,16 @@ function parse(raw) {
     words.push(word);
   }
   return { flags, words };
+}
+function suggest(word) {
+  let best = '';
+  let score = 0;
+  for (const command of COMMANDS) {
+    let same = 0;
+    for (let i = 0; i < Math.min(command.length, word.length); i++) if (command[i] === word[i]) same++;
+    if (same > score) { score = same; best = command; }
+  }
+  return score >= 2 ? ` Did you mean "${best}"?` : '';
 }
 function emit(value, json=false) { if(json) console.log(JSON.stringify(value,null,2)); else if(typeof value==='string') console.log(value); else console.log(JSON.stringify(value,null,2)); }
 export function main(rawArgs=process.argv.slice(2)) {
@@ -77,12 +93,23 @@ export function main(rawArgs=process.argv.slice(2)) {
         report.capabilities.testExecution='evidence-supplied';
         report.evidence={source:evidence.source,command:evidence.command,executedAt:evidence.executedAt,exitCode:evidence.exitCode,passed:evidence.passed,failed:evidence.failed,skipped:evidence.skipped,environment:evidence.environment,commit:evidence.commit,github:evidence.github};
       }
-      const outputs=flags['no-report']?[]:writeReports(report,flags.out||'pramanasutra-reports');
-      if(flags.json) emit(report,true);
-      else console.log(`PramanaSutra ${command}: ${report.inventory.fileCount} file(s), ${report.inventory.testFiles.length} test file(s), ${report.findings.length} finding(s). Gate: ${report.releaseGate.decision}. Tests executed by this tool: NO. Evidence: ${report.releaseGate.evidenceState}.\n${outputs.length?'Reports (Markdown, HTML, JSON, SARIF): '+outputs.join(', '):'Reports not written (--no-report).'}`);
+      const RANK = { critical: 4, high: 3, medium: 2, low: 1 };
+      if (flags['fail-on']) {
+        const bar = RANK[flags['fail-on']];
+        if (!bar) throw new Error('--fail-on must be critical, high, medium or low');
+        if (report.findings.some((item) => (RANK[item.severity] || 0) >= bar) && report.releaseGate.decision !== 'NO_GO') {
+          report.releaseGate = { ...report.releaseGate, decision: 'NO_GO', reasons: [...report.releaseGate.reasons, `--fail-on ${flags['fail-on']} matched a finding.`] };
+        }
+      }
+      const write = !flags['no-report'] && !(flags.json && !flags.out) && flags.format !== 'json';
+      const outputs = write ? writeReports(report, flags.out || 'pramanasutra-reports') : [];
+      if (flags.json || flags.format === 'json') emit(report, true);
+      else if (flags.format === 'sarif') console.log(JSON.stringify(sarif(report), null, 2));
+      else if (flags.format === 'md') console.log(markdown(report));
+      else if (!flags.quiet) console.log(`PramanaSutra ${command}: ${report.inventory.fileCount} file(s), ${report.inventory.testFiles.length} test file(s), ${report.findings.length} finding(s). Gate: ${report.releaseGate.decision}. Tests executed by this tool: NO. Evidence: ${report.releaseGate.evidenceState}.\n${outputs.length?'Reports (Markdown, HTML, JSON, SARIF): '+outputs.join(', '):'Reports not written (--no-report or --json without --out).'}`);
       return ({NO_GO:2,REVIEW_REQUIRED:3}[report.releaseGate.decision]??0);
     }
-    throw new Error(`Unknown command: ${words.join(' ')}`);
+    throw new Error(`Unknown command: ${words.join(' ')}.${suggest(command)}`);
   } catch(err) {
     console.error(`PramanaSutra error: ${err.message}`);
     return 1;
