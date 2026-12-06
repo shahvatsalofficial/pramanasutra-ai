@@ -5,13 +5,19 @@
       "tool": {
         "driver": {
           "name": "PramanaSutra AI",
-          "version": "0.3.7",
+          "version": "0.4.0",
           "informationUri": "https://github.com/shahvatsalofficial/pramanasutra-ai",
           "rules": [
             {
               "id": "FOCUSED_TEST",
               "shortDescription": {
                 "text": "Focused test found"
+              },
+              "fullDescription": {
+                "text": "A focused test declaration may silently omit other tests."
+              },
+              "help": {
+                "text": "Remove .only / fit / fdescribe, then execute the full suite."
               }
             }
           ]
@@ -23,6 +29,9 @@
           "level": "error",
           "message": {
             "text": "Focused test found"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "0e755c9279ed3da2da6b72b3e81c5b4c78b8dba1765a8069434e1a773b42ea99"
           },
           "locations": [
             {

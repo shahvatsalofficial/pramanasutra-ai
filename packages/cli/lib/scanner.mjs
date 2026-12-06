@@ -1,16 +1,18 @@
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { classifyEvidence, readRegular } from './evidence.mjs';
 import { DEFAULT_POLICY } from './policy.mjs';
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'venv', 'dist', 'build', 'target', 'coverage', '.next', '.nuxt', '.turbo', '.cache', 'reports', 'pramanasutra-reports', '.idea', '.gradle', 'vendor', 'bin', 'obj']);
-const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|php|java|kt|swift|dart|cs|vue|svelte)$/i;
-const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|e2e)(?:\/|$)|(?:\.test\.|\.spec\.|_test\.(?:go|py|rb|dart)|_spec\.rb$|(?:^|\/)test_[^/]*\.py$)/i;
+const SKIP_ALWAYS = new Set(['.git', 'node_modules', '.venv', 'venv', '.next', '.nuxt', '.turbo', '.cache', '.idea', '.gradle']);
+const SKIP_ROOT = new Set(['dist', 'build', 'target', 'coverage', 'reports', 'pramanasutra-reports', 'vendor', 'bin', 'obj']);
+const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|php|java|kt|swift|dart|cs|vue|svelte|c|cc|cpp|cxx|h|hpp|scala|ex|exs|feature)$/i;
+const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|e2e)(?:\/|$)|(?:\.test\.|\.spec\.|_test\.(?:go|py|rb|dart|exs?)|_spec\.rb$|(?:^|\/)test_[^/]*\.py$|(?:^|\/)(?:test|spec)[^/]*\.(?:c|cc|cpp|cxx|h|hpp)$)/i;
 const TEST_NAME = /[a-z0-9](?:Tests?|Spec|IT)\.(?:java|kt|cs|swift|scala|php|dart)$/;
-const FOCUSED = /^\s*(?:(?:await\s+)?(?:describe|test|it)\.only\s*\(|(?:fit|fdescribe)\s*\()/;
-const SKIPPED = /^\s*(?:(?:await\s+)?(?:describe|test|it)\.(?:skip|todo)\s*\(|(?:xit|xtest|xdescribe)\s*\()/;
-const SKIPPED_ALT = /^\s*(?:@pytest\.mark\.(?:skip|xfail)|@unittest\.skip\w*|@Ignore\b|@Disabled\b|(?:\w+\.)?t\.Skip(?:Now)?\s*\(|pytest\.(?:skip|xfail)\s*\(|self\.skipTest\s*\(|raise\s+unittest\.SkipTest\b)/;
+const FOCUSED = /^\s*(?:(?:await\s+)?(?:(?:test|it|describe)(?:\.[A-Za-z_$]+)*\.only(?:\.[A-Za-z_$]+)*|(?:fit|fdescribe))\s*(?:\(|['"]))/;
+const SKIPPED = /^\s*(?:(?:await\s+)?(?:describe|test|it)\.(?:skip|todo)\s*\(|(?:xit|xtest|xdescribe)\s*(?:\(|['"]))/;
+const SKIPPED_ALT = /^\s*(?:@pytest\.mark\.(?:skip|xfail)|@unittest\.skip\w*|@Ignore\b|@Disabled\b|(?:\w+\.)?t\.Skip(?:Now)?\s*\(|pytest\.(?:skip|xfail)\s*\(|self\.skipTest\s*\(|raise\s+unittest\.SkipTest\b|\[(?:Fact|Theory)\(Skip\s*=|\[Ignore(?:Attribute)?\b|#\[ignore(?:\s*=|\])|DISABLED_[A-Z0-9_]+\s*\(|@tag\s+:skip\b)/;
 const MAX_DEPTH = 22;
 const MAX_FILES = 20000;
 const MAX_SOURCE_SIZE = 2_000_000;
@@ -21,7 +23,8 @@ function toolVersion() {
 }
 
 function finding(ruleId, severity, confidence, title, description, evidence, recommendation) {
-  return { id: `PS-${ruleId}-${String(evidence.line || 0).padStart(5,'0')}-${String(evidence.path || '').replace(/[^a-z0-9]/gi,'_').slice(-45)}`, ruleId, severity, confidence, title, description, evidence, recommendation, status: 'observed' };
+  const hash = createHash('sha256').update(`${ruleId}|${evidence.path || ''}|${evidence.line || 0}|${title}`).digest('hex').slice(0, 12);
+  return { id: `PS-${ruleId}-${hash}`, ruleId, severity, confidence, title, description, evidence, recommendation, status: 'observed' };
 }
 function isTestFile(rel) { return TEST_PATH.test(rel) || TEST_NAME.test(rel); }
 function loadIgnore(root) {
@@ -38,22 +41,51 @@ function loadIgnore(root) {
   }
   return rules;
 }
+function ruleToRegExp(rule) {
+  let body = '';
+  for (let i = 0; i < rule.length; i++) {
+    const c = rule[i];
+    if (c === '*' && rule[i + 1] === '*') { body += '.*'; i += 1; if (rule[i + 1] === '/') i += 1; }
+    else if (c === '*') body += '[^/]*';
+    else if (c === '?') body += '[^/]';
+    else body += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^(?:${body})(?:/|$)`);
+}
 function isIgnored(rel, rules) {
-  return rules.some((rule) => rule.endsWith('/') ? (rel === rule.slice(0, -1) || rel.startsWith(rule)) : (rel === rule || rel.startsWith(rule + '/')));
+  return rules.some((rule) => {
+    if (/[*?]/.test(rule)) return ruleToRegExp(rule.replace(/\/$/, '')).test(rel);
+    return rule.endsWith('/') ? (rel === rule.slice(0, -1) || rel.startsWith(rule)) : (rel === rule || rel.startsWith(rule + '/'));
+  });
+}
+function ruleHidesTests(rule) {
+  const bare = rule.replace(/\/$/, '');
+  return /[*?]/.test(rule) || isTestFile(bare) || /(?:^|\/)(?:tests?|__tests__|specs?|e2e)$/i.test(bare);
 }
 function existsFile(root, rel) {
   try { return fs.statSync(path.join(root, rel)).isFile(); } catch { return false; }
 }
 
+function gitZ(cwd, args) {
+  const res = spawnSync('git', ['-C', cwd, ...args], { encoding: 'buffer' });
+  if (res.status !== 0) return null;
+  return res.stdout.toString('utf8').split('\0').map((line) => line.trim()).filter(Boolean);
+}
 function readChanged(root) {
   const unavailable = { files: null, note: 'git diff was not available for this directory, so no changed-file list was collected.' };
-  const probe = spawnSync('git', ['-C', root, 'rev-parse', '--is-inside-work-tree'], { encoding: 'utf8' });
-  if (probe.status !== 0) return unavailable;
-  const diff = spawnSync('git', ['-C', root, 'diff', '--name-only', 'HEAD'], { encoding: 'utf8' });
-  const staged = spawnSync('git', ['-C', root, 'diff', '--name-only', '--cached'], { encoding: 'utf8' });
-  if (diff.status !== 0) return unavailable;
-  const files = [...new Set(`${diff.stdout || ''}\n${staged.stdout || ''}`.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))].sort();
-  return { files, note: 'Changed-file list is names from git diff. It is not a selection of tests to run.' };
+  const top = spawnSync('git', ['-C', root, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  if (top.status !== 0) return unavailable;
+  const toplevel = top.stdout.trim();
+  const prefix = path.relative(toplevel, root).split(path.sep).join('/');
+  const diff = gitZ(toplevel, ['diff', '-z', '--name-only', 'HEAD']);
+  if (!diff) return unavailable;
+  const names = [
+    ...diff,
+    ...(gitZ(toplevel, ['diff', '-z', '--name-only', '--cached']) || []),
+    ...(gitZ(toplevel, ['ls-files', '-z', '--others', '--exclude-standard']) || [])
+  ];
+  const files = [...new Set(names.map((name) => name.split(path.sep).join('/')).filter((name) => !prefix || name === prefix || name.startsWith(`${prefix}/`)).map((name) => (prefix ? name.slice(prefix.length).replace(/^\//, '') : name)))].sort();
+  return { files, note: 'Changed-file list is names from git diff, including untracked files. It is not a selection of tests to run.' };
 }
 
 export function scanProject(target, options = {}) {
@@ -82,7 +114,8 @@ export function scanProject(target, options = {}) {
       if (isIgnored(rel, ignore)) { ignoredPaths++; continue; }
       if (child.isSymbolicLink()) { skippedSymlinks++; continue; }
       if (child.isDirectory()) {
-        if (!SKIP_DIRS.has(child.name)) stack.push({ absolute: full, depth: depth + 1 });
+        const skip = SKIP_ALWAYS.has(child.name) || (depth === 0 && SKIP_ROOT.has(child.name));
+        if (!skip) stack.push({ absolute: full, depth: depth + 1 });
       } else if (child.isFile()) {
         entries.push(path.relative(targetPath, full).split(path.sep).join('/'));
         if (entries.length >= MAX_FILES) { truncated = true; stack.length = 0; break; }
@@ -115,6 +148,9 @@ export function scanProject(target, options = {}) {
   if (oversizedFiles) limitations.push(`Skipped inspecting ${oversizedFiles} large test file(s) (> ${MAX_SOURCE_SIZE} bytes).`);
   if (binaryFiles) limitations.push(`Skipped inspecting ${binaryFiles} binary test file(s); they contain NUL bytes and were not treated as source.`);
   if (ignoredPaths) limitations.push(`Excluded ${ignoredPaths} path(s) listed in .pramanasutraignore. Excluded content was not inspected.`);
+  if (ignore.some(ruleHidesTests)) {
+    findings.push(finding('IGNORED_TESTS', 'high', 'high', 'Ignore rule can hide tests', 'A .pramanasutraignore rule matches a test path or a glob. Hidden tests were not inspected, so the gate cannot be ready.', { path: '.pramanasutraignore', line: null }, 'Remove test paths from .pramanasutraignore, or accept that this scan stays incomplete.'));
+  }
   let changedFiles = null;
   if (options.changed) {
     const changed = readChanged(targetPath);
@@ -128,18 +164,23 @@ export function scanProject(target, options = {}) {
   const output = {
     schemaVersion: '1.0.0', product: 'PramanaSutra AI', toolVersion: toolVersion(), generatedAt: new Date().toISOString(), scannedPath: path.basename(targetPath) || ".",
     capabilities: { staticAudit:'executed', testExecution:'not-run', browser:'not-supported', securityScan:'not-run', performanceTest:'not-run', aiInference:'not-run' },
-    inventory: { fileCount:entries.length, testFiles, manifests, ciWorkflows:workflows, changedFiles, skippedSymlinks, oversizedFiles, binaryFiles, ignoredPaths, partial:truncated || oversizedFiles > 0 || binaryFiles > 0 || limitations.some(x=>x.startsWith('Unreadable')) },
+    inventory: { fileCount:entries.length, testFiles, manifests, ciWorkflows:workflows, changedFiles, head: gitHead(targetPath), skippedSymlinks, oversizedFiles, binaryFiles, ignoredPaths, partial:truncated || oversizedFiles > 0 || binaryFiles > 0 || ignore.some(ruleHidesTests) || limitations.some(x=>x.startsWith('Unreadable')) },
     findings, limitations,
     releaseGate: null
   };
   return output;
 }
 
+function gitHead(root) {
+  const probe = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
+  return probe.status === 0 ? probe.stdout.trim() : null;
+}
+
 export function evaluateGate(report, evidence = null, policy = DEFAULT_POLICY) {
   const blocking = report.findings.filter(f =>
     ['critical', 'high'].includes(f.severity) ? (f.ruleId !== 'FOCUSED_TEST' || policy.blockOnFocusedTests)
       : (f.ruleId === 'SKIPPED_TEST' && policy.blockOnSkippedTests));
-  const ev = classifyEvidence(evidence);
+  const ev = classifyEvidence(evidence, { head: report.inventory?.head || null });
   const reasons = [];
   let decision;
   if (blocking.length) {

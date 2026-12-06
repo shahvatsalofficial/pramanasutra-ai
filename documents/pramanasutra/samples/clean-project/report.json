@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "product": "PramanaSutra AI",
-  "toolVersion": "0.3.7",
+  "toolVersion": "0.4.0",
   "generatedAt": "2026-11-06T00:00:00.000Z",
   "scannedPath": "clean-project",
   "capabilities": {
@@ -24,6 +24,7 @@
       ".github/workflows/ci.yml"
     ],
     "changedFiles": null,
+    "head": "718b4e9869aa6c9897bfac5cb6003a119e47828f",
     "skippedSymlinks": 0,
     "oversizedFiles": 0,
     "binaryFiles": 0,

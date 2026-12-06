@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.0 - 2026-12-07
+
+### Fixed
+- Focused-test detection now includes `test.describe.only`, `it.concurrent.only`, `*.only.each`, and RSpec `fit "..."`.
+- A `.pramanasutraignore` rule that hides a test path or uses a glob cannot reach `READY_FOR_HUMAN_APPROVAL`.
+- Evidence with a future `executedAt`, an `executedAt` older than 120 days, or a commit/sha that does not match the scanned `HEAD`, cannot reach ready.
+- Build-output directory names (`reports`, `bin`, `dist`, and the same set) are skipped only at the repository root. `src/reports/__tests__` is scanned.
+- `--changed` uses NUL-delimited git output, includes untracked files, and paths are relative to the scanned directory.
+- SARIF results no longer use `uri: "."`. Each result has a fingerprint, and each rule has help text. Finding ids no longer collide on a truncated path.
+- A file name that contains a backtick stays inside one Markdown code span.
+- `--path=<dir>` is accepted. `--json` without `--out` prints JSON and does not create `./pramanasutra-reports`. Unknown commands suggest the nearest command.
+
+### Added
+- `--quiet`, `--format json|sarif|md`, and `--fail-on critical|high|medium|low`.
+- `package.json` `main` and `exports` point at the scanner. The npm tarball no longer ships `docs/`, `documents/`, or `examples/`.
+- Reusable workflow `.github/workflows/reusable-pramanasutra.yml`, called from CI in `doctor` mode. Weekly copy-paste example: `examples/workflows/weekly-pramanasutra.yml`.
+- `CODEOWNERS` names `@shahvatsalofficial`.
+
+### Not in this version
+- Evidence adapters (JUnit, TAP, attestation, mutation, browser), Release Intel, passport, monorepo, Docker/Homebrew, and the compliance export remain open. They are not stubbed.
+
 ## Unreleased
 
 ### Fixed

@@ -5,13 +5,19 @@
       "tool": {
         "driver": {
           "name": "PramanaSutra AI",
-          "version": "0.3.7",
+          "version": "0.4.0",
           "informationUri": "https://github.com/shahvatsalofficial/pramanasutra-ai",
           "rules": [
             {
               "id": "NO_CI",
               "shortDescription": {
                 "text": "No recognized CI workflow discovered"
+              },
+              "fullDescription": {
+                "text": "No recognized CI configuration was found in the files scanned."
+              },
+              "help": {
+                "text": "Verify your CI configuration and enforce required test gates."
               }
             }
           ]
@@ -24,11 +30,14 @@
           "message": {
             "text": "No recognized CI workflow discovered"
           },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "97796b98f4df81fe03001270b425be5e3172de1c0d09d7522669ff65fa20359a"
+          },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "."
+                  "uri": "pramanasutra-repository-root"
                 }
               }
             }

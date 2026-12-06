@@ -1,8 +1,16 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 export const escapeHtml = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const escMd = (value) => String(value).replace(/\\/g, '\\\\').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').replace(/`/g, '\\`');
+const escMd = (value) => String(value).replace(/\\/g, '\\\\').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+const codeSpan = (value) => {
+  const text = escMd(value);
+  const ticks = (text.match(/`+/g) || []).reduce((max, run) => Math.max(max, run.length), 0) + 1;
+  const fence = '`'.repeat(Math.max(ticks, 1));
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${text}${pad}${fence}`;
+};
 const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'];
 const loc = (f) => `${f.evidence.path}${f.evidence.line ? ':' + f.evidence.line : ''}`;
 const sevCounts = (report) => Object.fromEntries(SEVERITIES.map(s => [s, report.findings.filter(f => f.severity === s).length]));
@@ -27,7 +35,7 @@ const LIMITS = [
 
 function listOrNote(items, empty) {
   if (!items.length) return [empty, ''];
-  const shown = items.slice(0, 40).map(x => `- \`${escMd(x)}\``);
+  const shown = items.slice(0, 40).map(x => `- ${codeSpan(x)}`);
   if (items.length > 40) shown.push(`- … ${items.length - 40} more not listed.`);
   return [...shown, ''];
 }
@@ -77,13 +85,13 @@ export function markdown(report) {
   if (!report.findings.length) L.push('No static issues detected. This does **not** mean the project is release-ready; other checks were not run.', '');
   else {
     L.push('| Severity | Rule | Where | Fix |', '|---|---|---|---|');
-    for (const f of report.findings) L.push(`| ${f.severity} | \`${escMd(f.ruleId)}\` | \`${escMd(loc(f))}\` | ${escMd(f.recommendation)} |`);
+    for (const f of report.findings) L.push(`| ${f.severity} | ${codeSpan(f.ruleId)} | ${codeSpan(loc(f))} | ${escMd(f.recommendation)} |`);
     L.push('');
   }
   L.push('## Findings', '');
   if (!report.findings.length) L.push('None.', '');
   for (const f of report.findings) {
-    L.push(`### ${escMd(f.title)}`, '', `- **Rule:** \`${escMd(f.ruleId)}\` | **Severity:** ${f.severity} | **Confidence:** ${f.confidence} | **Status:** ${f.status}`, `- **Where:** \`${escMd(loc(f))}\``, `- **Why it matters:** ${escMd(f.description)}`, `- **Fix:** ${escMd(f.recommendation)}`, '');
+    L.push(`### ${escMd(f.title)}`, '', `- **Rule:** ${codeSpan(f.ruleId)} | **Severity:** ${f.severity} | **Confidence:** ${f.confidence} | **Status:** ${f.status}`, `- **Where:** ${codeSpan(loc(f))}`, `- **Why it matters:** ${escMd(f.description)}`, `- **Fix:** ${escMd(f.recommendation)}`, '');
   }
   L.push('## Test files seen', '');
   L.push(...listOrNote(report.inventory.testFiles, 'None. Either there are no tests, or they use a naming convention this scanner does not recognise.'));
@@ -191,16 +199,24 @@ export function sarif(report) {
           name: 'PramanaSutra AI',
           version: String(report.toolVersion || ''),
           informationUri: 'https://github.com/shahvatsalofficial/pramanasutra-ai',
-          rules: rules.map((finding) => ({ id: finding.ruleId, shortDescription: { text: finding.title } }))
+          rules: rules.map((finding) => ({
+            id: finding.ruleId,
+            shortDescription: { text: finding.title },
+            fullDescription: { text: finding.description },
+            help: { text: finding.recommendation }
+          }))
         }
       },
       results: report.findings.map((finding) => ({
         ruleId: finding.ruleId,
         level: level(finding.severity),
         message: { text: finding.title },
+        partialFingerprints: {
+          primaryLocationLineHash: createHash('sha256').update(`${finding.ruleId}|${finding.evidence.path}|${finding.evidence.line || 0}|${finding.title}`).digest('hex')
+        },
         locations: [{
           physicalLocation: {
-            artifactLocation: { uri: finding.evidence.path },
+            artifactLocation: { uri: !finding.evidence.path || finding.evidence.path === '.' ? 'pramanasutra-repository-root' : finding.evidence.path },
             ...(finding.evidence.line ? { region: { startLine: finding.evidence.line } } : {})
           }
         }]

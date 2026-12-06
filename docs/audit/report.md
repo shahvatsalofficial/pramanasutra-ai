@@ -6,7 +6,7 @@ This audit is four files with the same facts: **report.md** (this file), **repor
 |---|---|
 | Project | `PramanaSutra-AI` |
 | Generated | 2026-11-06T00:00:00.000Z |
-| Tool | PramanaSutra AI 0.3.7 (schema 1.0.0) |
+| Tool | PramanaSutra AI 0.4.0 (schema 1.0.0) |
 | **Release decision** | **READY_FOR_HUMAN_APPROVAL** |
 | Policy | recommended |
 | Supplied test evidence | passing |
@@ -15,9 +15,9 @@ This audit is four files with the same facts: **report.md** (this file), **repor
 
 ## Summary
 
-- Files inspected: 417
+- Files inspected: 424
 - Test files detected: 1
-- CI workflows detected: 3
+- CI workflows detected: 7
 - Manifests detected: 1
 - Findings: 0 (critical 0, high 0, medium 0, low 0, info 0)
 - Tests executed by PramanaSutra: NO (static scan only). Executed-test results count only when supplied as evidence.
@@ -32,7 +32,7 @@ These numbers come from the evidence file the operator supplied. PramanaSutra di
 | Command | `node --test --test-reporter=spec tests/cli.test.mjs` |
 | Executed at | 2026-11-06T00:00:00.000Z |
 | Exit code | 0 |
-| Passed | 43 |
+| Passed | 55 |
 | Failed | 0 |
 | Skipped | 0 |
 | Environment | win32 v24.15.0 |
@@ -56,6 +56,10 @@ None.
 - `.github/workflows/ci.yml`
 - `.github/workflows/codeql.yml`
 - `.github/workflows/publish.yml`
+- `.github/workflows/quality.yml`
+- `.github/workflows/reusable-pramanasutra.yml`
+- `.github/workflows/scorecard.yml`
+- `.github/workflows/security.yml`
 
 ## Capabilities
 

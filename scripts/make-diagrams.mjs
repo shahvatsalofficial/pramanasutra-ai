@@ -247,25 +247,26 @@ svg('evidence-binding', 960, 300, 'Evidence binding: three honest labels', 'Bind
 // 11. Rule table ------------------------------------------------------------
 const rules = [
   ['FOCUSED_TEST', 'high', 'bad', 'NO_GO', 'bad', 'test.only, fit, fdescribe'],
+  ['IGNORED_TESTS', 'high', 'bad', 'NO_GO', 'bad', 'ignore hides a test path or glob'],
   ['SKIPPED_TEST', 'low', 'neutral', 'NO_GO under strict policy only', 'neutral', '.skip, xit, @Disabled, t.Skip'],
   ['NO_TESTS', 'medium', 'warn', 'REVIEW_REQUIRED', 'warn', 'no file looks like a test'],
   ['NO_CI', 'medium', 'warn', 'REVIEW_REQUIRED', 'warn', 'no recognised pipeline file'],
   ['NO_LICENSE', 'low', 'neutral', 'REVIEW_REQUIRED', 'warn', 'no LICENSE at the root']
 ];
-svg('rules-overview', 960, 400, 'The five static rules', 'FOCUSED_TEST is high and blocks. SKIPPED_TEST is low and blocks only under the strict policy. NO_TESTS, NO_CI and NO_LICENSE are medium or low and require review.', [
+svg('rules-overview', 960, 500, 'The six static rules', 'FOCUSED_TEST and IGNORED_TESTS are high and block. SKIPPED_TEST is low and blocks only under the strict policy. NO_TESTS, NO_CI and NO_LICENSE require review.', [
   text(30, 32, 'RULE', { size: 12, weight: 700, fill: C.mute, anchor: 'start' }),
   text(300, 32, 'SEVERITY', { size: 12, weight: 700, fill: C.mute }),
   text(430, 32, 'WHAT IT SEES', { size: 12, weight: 700, fill: C.mute, anchor: 'start' }),
   text(930, 32, 'GATE EFFECT', { size: 12, weight: 700, fill: C.mute, anchor: 'end' }),
   ...rules.flatMap(([r, s, sk, g, gk, w], i) => { const y = 46 + i * 68; return [box(20, y, 920, 56, { kind: 'white' }), text(36, y + 34, r, { size: 15.5, weight: 700, anchor: 'start', mono: true }), pill(300, y + 28, 100, s, sk), text(430, y + 33, w, { size: 13.5, anchor: 'start', fill: C.mute }), pill(800, y + 28, 250, g, gk, 12.5)]; }),
-  text(480, 390, 'Rules read test files only, line by line. They are heuristics, not parsers.', { size: 13, fill: C.mute })
+  text(480, 488, 'Rules read test files only, line by line. They are heuristics, not parsers.', { size: 13, fill: C.mute })
 ].join('\n'));
 
 // 12. Components ------------------------------------------------------------
 svg('components', 960, 430, 'Inside the CLI', 'The bin file parses arguments and sets the exit code. It calls the scanner, the evidence and policy loaders and the report writer, and the installer copies skills into IDE folders.', [
   box(280, 20, 400, 70, { title: 'bin/pramanasutra.mjs', lines: ['parse arguments, dispatch, exit code'], kind: 'brand', mono: true, tsize: 16 }),
   ...[
-    ['scanner.mjs', ['walk files, 5 rules', 'evaluateGate'], 'info', 20],
+    ['scanner.mjs', ['walk files, 6 rules', 'evaluateGate'], 'info', 20],
     ['evidence.mjs', ['validate JSON', 'classify state'], 'info', 210],
     ['policy.mjs', ['fail-closed load', 'unknown key = error'], 'info', 400],
     ['report.mjs', ['md, html', 'json, sarif'], 'ok', 590],
@@ -278,14 +279,14 @@ svg('components', 960, 430, 'Inside the CLI', 'The bin file parses arguments and
 
 // 13. Proof graphs ----------------------------------------------------------
 const ci = [['Ubuntu', 20], ['Ubuntu', 22], ['Ubuntu', 24], ['Windows', 20], ['Windows', 22], ['Windows', 24]];
-svg('proof-graphs', 960, 470, 'Recorded results', 'Forty-three of forty-three unit tests passed, six of six labeled fixtures matched, and six of six required CI jobs passed on commit 43309a8.', [
+svg('proof-graphs', 960, 470, 'Recorded results', 'Fifty-five of fifty-five unit tests passed locally on 2026-12-07. Fixture precision is still the six labeled fixtures. CI for 0.4.0 is not claimed until the pull request is green.', [
   text(30, 34, 'UNIT TESTS (tests/cli.test.mjs)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
   `<rect x="30" y="46" width="900" height="34" rx="8" fill="${C.ok}"/>`,
-  text(480, 69, '43 passed    0 failed    0 skipped', { size: 15, weight: 700, fill: '#fffffe' }),
+  text(480, 69, '55 passed    0 failed    0 skipped', { size: 15, weight: 700, fill: '#fffffe' }),
   text(30, 120, 'LABELED FIXTURES (rule author wrote them: a regression lock, not field accuracy)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
   `<rect x="30" y="132" width="900" height="34" rx="8" fill="${C.ok}"/>`,
   text(480, 155, '6 of 6 matched the expected rules and gate    0 false positives    0 false negatives', { size: 15, weight: 700, fill: '#fffffe' }),
-  text(30, 206, 'REQUIRED CI JOBS on commit 43309a8 (macOS is not scheduled)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
+  text(30, 206, 'REQUIRED CI JOBS (macOS is not scheduled; 0.4.0 CI is not claimed here)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
   ...ci.flatMap(([os, n], i) => { const col = i % 3, row = Math.floor(i / 3); const x = 30 + col * 300, y = 222 + row * 78; return [`<rect x="${x}" y="${y}" width="280" height="62" rx="10" fill="${C.okSoft}" stroke="${C.ok}" stroke-width="1.6"/>`, text(x + 140, y + 27, `${os}  Node ${n}`, { size: 15, weight: 700, fill: C.ok }), text(x + 140, y + 48, 'passed', { size: 13, fill: C.ok })]; }),
   text(480, 410, 'Numbers come from docs/proof/test-results.txt, docs/proof/eval-results.json and the GitHub Actions run.', { size: 13, fill: C.mute }),
   text(480, 436, 'Not measured: accuracy on large real repositories, live behaviour in each AI IDE.', { size: 13, fill: C.warn, weight: 700 })

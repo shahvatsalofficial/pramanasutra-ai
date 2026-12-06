@@ -1,0 +1,43 @@
+name: PramanaSutra reusable
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: Node.js version
+        required: false
+        type: string
+        default: "22"
+      mode:
+        description: test runs npm test. doctor runs the offline doctor command.
+        required: false
+        type: string
+        default: test
+    outputs:
+      mode:
+        description: The mode that ran
+        value: ${{ jobs.check.outputs.mode }}
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+      - id: mode
+        run: echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+        env:
+          MODE: ${{ inputs.mode }}
+      - name: Unit tests
+        if: inputs.mode == 'test'
+        run: npm test
+      - name: Doctor
+        if: inputs.mode == 'doctor'
+        run: node packages/cli/bin/pramanasutra.mjs doctor
