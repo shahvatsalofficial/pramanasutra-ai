@@ -70,6 +70,7 @@ export function classifyEvidence(evidence, context = {}) {
   if (!evidence) return { state: 'absent', reasons: ['No executed-test evidence supplied (use --evidence).'] };
   if (evidence.failed > 0 || evidence.exitCode !== 0) return { state: 'failing', reasons: [`Supplied test evidence reports ${evidence.failed} failure(s), exit code ${evidence.exitCode}.`] };
   if (evidence.passed === 0) return { state: 'inconclusive', reasons: ['Supplied evidence reports zero passed tests.'] };
+  if ((evidence.skipped || 0) > evidence.passed) return { state: 'inconclusive', reasons: ['Skipped tests outnumber passed tests.'] };
   const total = evidence.passed + evidence.failed + (evidence.skipped || 0);
   if (!Number.isSafeInteger(total)) return { state: 'inconclusive', reasons: ['Supplied evidence counts are not a safe integer total.'] };
   if (evidence.source === 'external-unverified') return { state: 'unverified', reasons: ['Evidence source is external-unverified; provenance is not established.'] };

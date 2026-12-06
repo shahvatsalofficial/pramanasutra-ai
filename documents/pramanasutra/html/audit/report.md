@@ -6,7 +6,7 @@ This audit is four files with the same facts: **report.md** (this file), **repor
 |---|---|
 | Project | `PramanaSutra-AI` |
 | Generated | 2026-11-06T00:00:00.000Z |
-| Tool | PramanaSutra AI 0.4.0 (schema 1.0.0) |
+| Tool | PramanaSutra AI 0.5.0 (schema 1.0.0) |
 | **Release decision** | **READY_FOR_HUMAN_APPROVAL** |
 | Policy | recommended |
 | Supplied test evidence | passing |
@@ -15,8 +15,8 @@ This audit is four files with the same facts: **report.md** (this file), **repor
 
 ## Summary
 
-- Files inspected: 424
-- Test files detected: 1
+- Files inspected: 456
+- Test files detected: 2
 - CI workflows detected: 7
 - Manifests detected: 1
 - Findings: 0 (critical 0, high 0, medium 0, low 0, info 0)
@@ -29,10 +29,10 @@ These numbers come from the evidence file the operator supplied. PramanaSutra di
 | Field | Value |
 |---|---|
 | Source | `local-executed` |
-| Command | `node --test --test-reporter=spec tests/cli.test.mjs` |
+| Command | `node --test --test-reporter=spec tests/cli.test.mjs tests/release-pack.test.mjs` |
 | Executed at | 2026-11-06T00:00:00.000Z |
 | Exit code | 0 |
-| Passed | 55 |
+| Passed | 67 |
 | Failed | 0 |
 | Skipped | 0 |
 | Environment | win32 v24.15.0 |
@@ -50,6 +50,7 @@ None.
 ## Test files seen
 
 - `tests/cli.test.mjs`
+- `tests/release-pack.test.mjs`
 
 ## CI workflows seen
 
@@ -68,7 +69,7 @@ None.
 | staticAudit | executed | Source text was inspected with heuristic rules. |
 | testExecution | evidence-supplied | not-run means this tool did not execute tests. evidence-supplied means an evidence file was attached. |
 | browser | not-supported | No browser was launched. |
-| securityScan | not-run | This is not a vulnerability scanner. |
+| securityScan | pattern-only | This is not a vulnerability scanner. |
 | performanceTest | not-run | No load or timing test was run. |
 | aiInference | not-run | The CLI did not call a model. |
 
@@ -79,6 +80,7 @@ None.
 ## Limitations
 
 - Excluded 2 path(s) listed in .pramanasutraignore. Excluded content was not inspected.
+- Secret, workflow pin, hidden-character and Node engine checks are text patterns. No CVE database, cloud API, database or browser was contacted.
 - Heuristic checks do not prove the absence of bugs or release readiness.
 - No target tests, security scanners, browser, load tests or deploy checks were run by this tool.
 - This report is decision support, not a compliance certification or legal advice.

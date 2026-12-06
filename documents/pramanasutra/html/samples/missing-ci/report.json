@@ -1,14 +1,14 @@
 {
   "schemaVersion": "1.0.0",
   "product": "PramanaSutra AI",
-  "toolVersion": "0.4.0",
+  "toolVersion": "0.5.0",
   "generatedAt": "2026-11-06T00:00:00.000Z",
   "scannedPath": "missing-ci",
   "capabilities": {
     "staticAudit": "executed",
     "testExecution": "not-run",
     "browser": "not-supported",
-    "securityScan": "not-run",
+    "securityScan": "pattern-only",
     "performanceTest": "not-run",
     "aiInference": "not-run"
   },
@@ -22,7 +22,7 @@
     ],
     "ciWorkflows": [],
     "changedFiles": null,
-    "head": "718b4e9869aa6c9897bfac5cb6003a119e47828f",
+    "head": "998727228b9de16a1cf28a2399382d1e721d414e",
     "skippedSymlinks": 0,
     "oversizedFiles": 0,
     "binaryFiles": 0,
@@ -45,7 +45,9 @@
       "status": "observed"
     }
   ],
-  "limitations": [],
+  "limitations": [
+    "Secret, workflow pin, hidden-character and Node engine checks are text patterns. No CVE database, cloud API, database or browser was contacted."
+  ],
   "releaseGate": {
     "decision": "REVIEW_REQUIRED",
     "policy": "recommended",

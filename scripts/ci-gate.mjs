@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const test = spawnSync(process.execPath, ['--test', '--test-reporter=spec', 'tests/cli.test.mjs'], { cwd: root, encoding: 'utf8' });
+const test = spawnSync(process.execPath, ['--test', '--test-reporter=spec', 'tests/cli.test.mjs', 'tests/release-pack.test.mjs'], { cwd: root, encoding: 'utf8' });
 process.stdout.write(test.stdout || '');
 process.stderr.write(test.stderr || '');
 const text = `${test.stdout || ''}\n${test.stderr || ''}`;
@@ -29,7 +29,7 @@ if (passed === null || failed === null || test.status === null) {
   const evidence = {
     schemaVersion: '1.0.0',
     source: 'ci-ingested',
-    command: 'node --test --test-reporter=spec tests/cli.test.mjs',
+    command: 'node --test --test-reporter=spec tests/cli.test.mjs tests/release-pack.test.mjs',
     executedAt: new Date().toISOString(),
     exitCode: test.status,
     passed,

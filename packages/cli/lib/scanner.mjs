@@ -157,13 +157,14 @@ export function scanProject(target, options = {}) {
     changedFiles = changed.files;
     limitations.push(changed.note);
   }
+  scanIntel(targetPath, entries, findings, limitations);
   if (!testFiles.length) findings.push(finding('NO_TESTS','medium','medium','No tests discovered','No test files matched the starter\'s supported path conventions.',{path:'.',line:null},'Confirm test framework location; add and execute relevant tests.'));
   if (!workflows.length) findings.push(finding('NO_CI','medium','medium','No recognized CI workflow discovered','No recognized CI configuration was found in the files scanned.',{path:'.',line:null},'Verify your CI configuration and enforce required test gates.'));
   const license = entries.some(p => /^(?:LICENSE|LICENSE\.md|LICENSE\.txt|COPYING)$/i.test(p));
   if (!license) findings.push(finding('NO_LICENSE','low','high','No license file at root','A recognized open-source license file was not found at the root.',{path:'.',line:null},'Review intended licensing and add the correct LICENSE file before publication.'));
   const output = {
     schemaVersion: '1.0.0', product: 'PramanaSutra AI', toolVersion: toolVersion(), generatedAt: new Date().toISOString(), scannedPath: path.basename(targetPath) || ".",
-    capabilities: { staticAudit:'executed', testExecution:'not-run', browser:'not-supported', securityScan:'not-run', performanceTest:'not-run', aiInference:'not-run' },
+    capabilities: { staticAudit:'executed', testExecution:'not-run', browser:'not-supported', securityScan:'pattern-only', performanceTest:'not-run', aiInference:'not-run' },
     inventory: { fileCount:entries.length, testFiles, manifests, ciWorkflows:workflows, changedFiles, head: gitHead(targetPath), skippedSymlinks, oversizedFiles, binaryFiles, ignoredPaths, partial:truncated || oversizedFiles > 0 || binaryFiles > 0 || ignore.some(ruleHidesTests) || limitations.some(x=>x.startsWith('Unreadable')) },
     findings, limitations,
     releaseGate: null
@@ -171,16 +172,69 @@ export function scanProject(target, options = {}) {
   return output;
 }
 
+const SECRET = /(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk_live_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9-]{10,})/;
+const HIDDEN = /[\u200b\u200c\u200d\u202a-\u202e\u2066-\u2069]/;
+const TEXT = /\.(?:mjs|js|cjs|ts|tsx|py|rb|go|java|cs|yml|yaml|json|md|toml|xml|env|txt|tf|sql)$/i;
+
+function scanIntel(targetPath, entries, findings, limitations) {
+  limitations.push('Secret, workflow pin, hidden-character and Node engine checks are text patterns. No CVE database, cloud API, database or browser was contacted.');
+  for (const rel of entries) {
+    if (!TEXT.test(rel) && !/(^|\/)Dockerfile$/.test(rel) && !rel.startsWith('.github/workflows/')) continue;
+    const full = path.join(targetPath, ...rel.split('/'));
+    let lines;
+    try {
+      const buf = readRegular(full, 256_000);
+      if (buf.includes(0)) continue;
+      lines = buf.toString('utf8').split(/\r?\n/);
+    } catch { continue; }
+    const workflow = /^\.github\/workflows\/[^/]+\.ya?ml$/.test(rel);
+    lines.forEach((line, index) => {
+      if (SECRET.test(line)) findings.push(finding('SECRET_PATTERN', 'high', 'high', 'Credential-shaped string', 'A line matches a known token prefix. The value is not copied into this finding.', { path: rel, line: index + 1 }, 'Remove the token from the file and rotate it if it was real. This match is a pattern, not a proof of a live secret.'));
+      if (/(?:postgres|mysql|mongodb):\/\/[^:\s]+:[^@\s]+@/.test(line)) findings.push(finding('DB_CREDENTIAL', 'high', 'high', 'Database URL with a password', 'A connection string includes a password. The value is not copied into this finding.', { path: rel, line: index + 1 }, 'Remove the password from the file. Use a secret store. This is a pattern match, not a live database check.'));
+      if (/\.tf$/.test(rel) && /0\.0\.0\.0\/0/.test(line)) findings.push(finding('PUBLIC_NETWORK', 'high', 'high', 'Network open to the world', 'A Terraform file contains 0.0.0.0/0. No cloud account was queried.', { path: rel, line: index + 1 }, 'Restrict the range. This is a text match, not a cloud scan.'));
+      if (/(^|\/)Dockerfile$/.test(rel) && /^\s*FROM\s+\S+:latest\b/.test(line)) findings.push(finding('FLOATING_BASE', 'high', 'high', 'Container base uses latest', 'FROM :latest can change without a commit. No registry was contacted.', { path: rel, line: index + 1 }, 'Pin the base image by digest or an exact version.'));
+      if (HIDDEN.test(line)) findings.push(finding('HIDDEN_UNICODE', 'high', 'high', 'Hidden Unicode in source', 'A zero-width or direction character is on this line. It can hide text from a reviewer.', { path: rel, line: index + 1 }, 'Delete the hidden character and review the line in a hex view.'));
+      if (!workflow) return;
+      const uses = line.match(/^\s*-?\s*uses:\s*([^\s#]+)/);
+      if (!uses) return;
+      const ref = uses[1];
+      if (ref.startsWith('./') || ref.startsWith('$/') || /@[0-9a-f]{40}$/.test(ref)) return;
+      if (ref.includes('@')) findings.push(finding('UNPINNED_ACTION', 'high', 'high', 'GitHub Action is not pinned', 'A workflow uses a tag or branch. That ref can move.', { path: rel, line: index + 1 }, 'Pin uses: to a 40-character commit SHA.'));
+    });
+  }
+  const manifest = entries.includes('package.json') ? path.join(targetPath, 'package.json') : null;
+  if (!manifest) return;
+  let pkg;
+  try { pkg = JSON.parse(readRegular(manifest, 256_000).toString('utf8')); } catch { return; }
+  const engines = pkg.engines && typeof pkg.engines.node === 'string' ? pkg.engines.node : '';
+  if (/(?:^|[^\d])(?:16|18)(?:[^\d]|$)/.test(engines)) {
+    findings.push(finding('NODE_EOL', 'high', 'high', 'Node range includes an end-of-life release', 'This tool snapshot treats Node 16 and Node 18 as end of life. The check is a dated list, not a live feed.', { path: 'package.json', line: null }, 'Raise engines.node above those releases. Confirm the date of this snapshot before treating it as current.'));
+  }
+  const spaces = Array.isArray(pkg.workspaces) ? pkg.workspaces : (pkg.workspaces && Array.isArray(pkg.workspaces.packages) ? pkg.workspaces.packages : []);
+  for (const pattern of spaces) {
+    if (typeof pattern !== 'string' || !pattern.endsWith('/*')) continue;
+    const parent = pattern.slice(0, -2);
+    const prefix = parent ? `${parent}/` : '';
+    const children = new Set(entries.filter((item) => item.startsWith(prefix) && item.slice(prefix.length).includes('/')).map((item) => item.slice(prefix.length).split('/')[0]));
+    for (const name of children) {
+      const root = `${prefix}${name}/`;
+      if (!entries.some((item) => item.startsWith(root) && TEST_PATH.test(item))) {
+        findings.push(finding('PACKAGE_NO_TESTS', 'medium', 'medium', 'Workspace package has no detected tests', `${root} is a workspace package and no test file was found inside it.`, { path: root, line: null }, 'Add tests in that package, or do not treat this scan as coverage of it.'));
+      }
+    }
+  }
+}
+
 function gitHead(root) {
   const probe = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
   return probe.status === 0 ? probe.stdout.trim() : null;
 }
 
-export function evaluateGate(report, evidence = null, policy = DEFAULT_POLICY) {
+export function evaluateGate(report, evidence = null, policy = DEFAULT_POLICY, context = {}) {
   const blocking = report.findings.filter(f =>
     ['critical', 'high'].includes(f.severity) ? (f.ruleId !== 'FOCUSED_TEST' || policy.blockOnFocusedTests)
       : (f.ruleId === 'SKIPPED_TEST' && policy.blockOnSkippedTests));
-  const ev = classifyEvidence(evidence, { head: report.inventory?.head || null });
+  const ev = classifyEvidence(evidence, { head: report.inventory?.head || null, now: context.now });
   const reasons = [];
   let decision;
   if (blocking.length) {
@@ -194,6 +248,8 @@ export function evaluateGate(report, evidence = null, policy = DEFAULT_POLICY) {
     if (policy.requireTests && !report.inventory.testFiles.length) missing.push('No test files detected by supported naming conventions.');
     if (policy.requireCi && !report.inventory.ciWorkflows.length) missing.push('No recognized CI workflow detected.');
     if (policy.requireLicense && report.findings.some(f => f.ruleId === 'NO_LICENSE')) missing.push('No license file at root.');
+    if (policy.name === 'strict' && evidence && evidence.github && !context.attestationOk) missing.push('Strict policy refuses a github object with no matching local attestation. That object can be typed by hand.');
+    if (report.findings.some((item) => item.ruleId === 'PACKAGE_NO_TESTS')) missing.push('A workspace package has no detected tests.');
     if (missing.length) { decision = 'REVIEW_REQUIRED'; reasons.push(...missing); }
     else { decision = 'READY_FOR_HUMAN_APPROVAL'; reasons.push('All policy checks satisfied by supplied evidence and static inspection. A human must still approve and deploy.'); }
   }

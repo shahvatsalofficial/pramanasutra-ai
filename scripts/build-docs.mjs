@@ -199,7 +199,7 @@ function head({ title, desc, url, type, extra = '' }) {
 <meta property="og:site_name" content="PramanaSutra AI">
 <meta name="twitter:card" content="summary">
 <link rel="canonical" href="${url}">
-<link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0f766e"/><text x="16" y="21.5" font-size="14" font-weight="800" text-anchor="middle" fill="#fff" font-family="Arial">PS</text></svg>')}">
+<link rel="icon" href="brand/logo-mark.svg" type="image/svg+xml">
 ${HEAD_THEME}
 ${extra}
 <style>${CSS}</style>
@@ -212,7 +212,7 @@ function topbar(active) {
 <header class="topbar">
 <div class="topbar-in">
 <button class="icon-btn menu-btn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation menu">${ICON.menu}</button>
-<a class="brand" href="index.html" aria-label="PramanaSutra AI home"><span class="logo" aria-hidden="true">PS</span><span class="brand-name">PramanaSutra <b>AI</b></span><small class="ver">v${esc(pkg.version)}</small></a>
+<a class="brand" href="index.html" aria-label="PramanaSutra AI home"><img class="logo-img" src="brand/logo-mark.svg" width="34" height="34" alt=""><span class="brand-name">PramanaSutra <b>AI</b></span><small class="ver">v${esc(pkg.version)}</small></a>
 <nav class="topnav" aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}"${active === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 <div class="search"><label class="sr" for="q">Search documentation</label>${ICON.search}<input id="q" type="search" placeholder="Search the docs" autocomplete="off" aria-controls="results" aria-expanded="false"><kbd aria-hidden="true">/</kbd><ul id="results" role="listbox" hidden></ul></div>
 <button class="icon-btn theme-btn" type="button" aria-label="Switch to dark theme" aria-pressed="false"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
@@ -234,7 +234,7 @@ function sidebar(currentFile) {
 
 function footer() {
   return `<footer class="site-foot"><div class="foot-in">
-<div class="foot-brand"><a class="brand" href="index.html"><span class="logo" aria-hidden="true">PS</span><span class="brand-name">PramanaSutra <b>AI</b></span></a><p>An offline QA and release check. Evidence first. A person decides.</p><p class="fine">Created by <a href="${AUTHOR}" rel="noopener">Vatsal Shah</a> · <a href="${AUTHOR}" rel="noopener">shahvatsal.com</a> · Apache-2.0</p></div>
+<div class="foot-brand"><a class="brand" href="index.html"><img class="logo-img" src="brand/logo-mark.svg" width="34" height="34" alt=""><span class="brand-name">PramanaSutra <b>AI</b></span></a><p>An offline QA and release check. Evidence first. A person decides.</p><p class="fine">Created by <a href="${AUTHOR}" rel="noopener">Vatsal Shah</a> · <a href="${AUTHOR}" rel="noopener">shahvatsal.com</a> · Apache-2.0</p></div>
 ${GROUPS.map((g) => `<div><p class="foot-title">${esc(g.name)}</p><ul>${g.files.filter((f) => byFile[f]).slice(0, 4).map((f) => `<li><a href="${byFile[f].out}">${esc(byFile[f].title)}</a></li>`).join('')}</ul></div>`).join('')}
 <div><p class="foot-title">Project</p><ul><li><a href="${REPO}" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/pramanasutra" rel="noopener">npm</a></li><li><a href="${REPO}/releases" rel="noopener">Releases</a></li><li><a href="${REPO}/blob/main/llms.txt" rel="noopener">llms.txt</a></li></ul></div>
 </div><p class="legal">Version ${esc(pkg.version)}. Decision support, not a certification, compliance attestation or legal advice. Product names belong to their owners; no affiliation is implied.</p></footer>`;
@@ -349,7 +349,7 @@ ${fig('diagrams/gate-flow.svg', 'The release gate: a blocking finding or failing
 <section class="sec"><div class="wrap"><p class="kicker">Real-world scenarios</p><h2>See it on situations you know</h2><p class="sub">Eight stories with the real terminal output, captured from this repository's fixtures.</p><div class="scn-grid">${storyCards}</div><p class="center"><a class="btn primary" href="16-real-world-scenarios.html">Read all eight stories ${ICON.arrow}</a></p></div></section>
 <section class="sec alt"><div class="wrap"><p class="kicker">Documentation</p><h2>Everything, organised by what you need</h2><div class="dgrid">${docsGrid}</div></div></section>
 <section class="sec"><div class="wrap narrow"><p class="kicker">What it does not do</p><h2>Limits, stated plainly</h2><ul class="limits">
-<li>It does not run your tests, a browser, a load generator or a vulnerability scanner.</li>
+<li>It does not run your tests, a browser, a load generator or a vulnerability scanner. Secret and workflow checks are text patterns, not a CVE feed.</li>
 <li>Evidence is not signed. A hand-written file can look like a CI file.</li>
 <li>Fixture precision is a regression lock written by the rule author, not field accuracy.</li>
 <li>Skills are instructions. No one has yet published a live smoke test inside each AI IDE.</li>
@@ -369,7 +369,7 @@ ${footer()}
 mkdirSync(outDir, { recursive: true });
 docs.forEach((d, i) => writeFileSync(path.join(outDir, d.out), page(d, i)));
 writeFileSync(path.join(outDir, 'index.html'), landing());
-for (const name of ['samples', 'proof', 'audit', 'diagrams']) copyInto(name);
+for (const name of ['samples', 'proof', 'audit', 'diagrams', 'brand']) copyInto(name);
 const urls = ['index.html', ...docs.map((d) => d.out)];
 writeFileSync(path.join(outDir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}/${u}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(path.join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\n# Explicit allow for answer engines and LLM crawlers. This documentation is meant to be found.\nUser-agent: GPTBot\nAllow: /\nUser-agent: OAI-SearchBot\nAllow: /\nUser-agent: ChatGPT-User\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Applebot\nAllow: /\nUser-agent: CCBot\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
