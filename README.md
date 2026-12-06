@@ -1,6 +1,11 @@
 # PramanaSutra AI
 
-QA and release-readiness agent for Claude Code, Cursor, Codex, GitHub Copilot and Gemini CLI.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-horizontal-dark.svg">
+  <img src="docs/brand/logo-horizontal-light.svg" width="320" alt="PramanaSutra AI">
+</picture>
+
+QA and release-readiness agent for Claude Code, Cursor, Codex, GitHub Copilot and Gemini CLI. It works offline. No extra API key.
 
 [![CI](https://github.com/shahvatsalofficial/pramanasutra-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/shahvatsalofficial/pramanasutra-ai/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/shahvatsalofficial/pramanasutra-ai/actions/workflows/codeql.yml/badge.svg)](https://github.com/shahvatsalofficial/pramanasutra-ai/actions/workflows/codeql.yml)
@@ -19,7 +24,7 @@ PramanaSutra AI (from *pramana*, "valid proof") is an open-source **QA and relea
 
 > **No extra API key.** Skills use the IDE's own model. The CLI makes no network calls and has no telemetry.
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.4.0. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line.
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.5.0. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line.
 
 ## At a glance
 
@@ -60,6 +65,12 @@ npm test
 ```
 
 The first check exits 2. The second exits 0.
+
+`ingest` turns a JUnit, TRX, TAP, Jest, Mocha, pytest, Go, axe, Lighthouse or Stryker report into evidence JSON. It does not run that tool. `attest` writes a local sha256 of those bytes. It is not Sigstore. `passport` writes an unsigned summary. `export` writes a control-name map. That map is not a certification. `ask` and `mcp` read a local report. They do not call a model or a CVE feed.
+
+Pattern checks in a scan can flag a credential-shaped string, an unpinned GitHub Action, hidden Unicode, a Node 16 or 18 engine range, `0.0.0.0/0` in Terraform, a `FROM` line that uses `:latest`, and a database URL that includes a password. No CVE database, cloud account or database is contacted. A workspace `packages/*` package with no detected tests cannot reach ready.
+
+Docker and Homebrew files are in the repository. The image is not published to a registry. The formula is not in a tap.
 
 ## Why
 

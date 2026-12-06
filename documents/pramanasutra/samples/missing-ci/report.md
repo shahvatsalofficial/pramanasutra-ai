@@ -6,7 +6,7 @@ This audit is four files with the same facts: **report.md** (this file), **repor
 |---|---|
 | Project | `missing-ci` |
 | Generated | 2026-11-06T00:00:00.000Z |
-| Tool | PramanaSutra AI 0.4.0 (schema 1.0.0) |
+| Tool | PramanaSutra AI 0.5.0 (schema 1.0.0) |
 | **Release decision** | **REVIEW_REQUIRED** |
 | Policy | recommended |
 | Supplied test evidence | absent |
@@ -58,7 +58,7 @@ None recognised (GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, Bitbucket 
 | staticAudit | executed | Source text was inspected with heuristic rules. |
 | testExecution | not-run | not-run means this tool did not execute tests. evidence-supplied means an evidence file was attached. |
 | browser | not-supported | No browser was launched. |
-| securityScan | not-run | This is not a vulnerability scanner. |
+| securityScan | pattern-only | This is not a vulnerability scanner. |
 | performanceTest | not-run | No load or timing test was run. |
 | aiInference | not-run | The CLI did not call a model. |
 
@@ -69,6 +69,7 @@ None recognised (GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, Bitbucket 
 
 ## Limitations
 
+- Secret, workflow pin, hidden-character and Node engine checks are text patterns. No CVE database, cloud API, database or browser was contacted.
 - Heuristic checks do not prove the absence of bugs or release readiness.
 - No target tests, security scanners, browser, load tests or deploy checks were run by this tool.
 - This report is decision support, not a compliance certification or legal advice.

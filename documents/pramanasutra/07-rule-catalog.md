@@ -1,6 +1,6 @@
 # Rule catalog
 
-<!-- summary: Every static rule PramanaSutra AI 0.4.0 can emit, with severity, what the line looks like, a committed sample, and the misses to expect. -->
+<!-- summary: Static rules PramanaSutra AI 0.5.0 can emit, with severity, what the line looks like, a committed sample, and the misses to expect. -->
 
 Rules are regular expressions on a single line of a file already classified as a test. They are not ASTs. Confidence is `medium` unless noted. Status on a finding is `observed`, which means "the pattern matched", not "a test was executed".
 
@@ -82,6 +82,23 @@ Finding a workflow file does not mean the workflow runs tests. The rule is prese
 | Sample | [samples/multi-language](samples/multi-language/report.md) includes this finding together with the skips |
 
 A license inside `docs/` or a `package.json` `"license"` field without a file is not detected. The recommendation is to review intended licensing, not to invent a license the project did not choose.
+
+## Pattern checks
+
+These are not the six test-file rules above. They read text. They do not call a CVE feed, a cloud API, a database, or a browser.
+
+| Rule | Severity | What it matches |
+|---|---|---|
+| `SECRET_PATTERN` | high | A known token prefix. The value is not copied into the finding |
+| `UNPINNED_ACTION` | high | `uses:` in `.github/workflows` that is not a 40-character commit or a local path |
+| `HIDDEN_UNICODE` | high | A zero-width or direction character |
+| `NODE_EOL` | high | `package.json` `engines.node` includes 16 or 18 in this dated snapshot |
+| `PUBLIC_NETWORK` | high | `0.0.0.0/0` in a `.tf` file |
+| `FLOATING_BASE` | high | `FROM image:latest` in a Dockerfile |
+| `DB_CREDENTIAL` | high | A postgres, mysql or mongodb URL with a password. The value is not copied |
+| `PACKAGE_NO_TESTS` | medium | A `packages/*` workspace package with no detected test file. This keeps the gate at `REVIEW_REQUIRED` |
+
+A clean fixture pins `actions/checkout` to a commit so `UNPINNED_ACTION` does not fire there. The unpinned case is locked in `tests/release-pack.test.mjs`.
 
 ## Gate interaction
 

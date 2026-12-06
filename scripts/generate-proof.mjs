@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const proofDirs = [path.join(root, 'docs', 'proof'), path.join(root, 'documents', 'pramanasutra', 'proof')];
 for (const dir of proofDirs) fs.mkdirSync(dir, { recursive: true });
 
-const t = spawnSync(process.execPath, ['--test', '--test-reporter=spec', 'tests/cli.test.mjs'], { cwd: root, encoding: 'utf8' });
+const t = spawnSync(process.execPath, ['--test', '--test-reporter=spec', 'tests/cli.test.mjs', 'tests/release-pack.test.mjs'], { cwd: root, encoding: 'utf8' });
 const header = `# Captured by scripts/generate-proof.mjs\n# node ${process.version} on ${process.platform}/${process.arch} (${os.release()})\n# exit code: ${t.status}\n# This file is the command output. It is not a summary written by hand.\n\n`;
 const captured = header + t.stdout + t.stderr;
 for (const dir of proofDirs) fs.writeFileSync(path.join(dir, 'test-results.txt'), captured);
@@ -63,7 +63,7 @@ if (passed === null || failed === null || t.status === null) {
   proofOk = false;
 } else {
   const self = scanProject(root);
-  const evidence = { schemaVersion: '1.0.0', source: 'local-executed', command: 'node --test --test-reporter=spec tests/cli.test.mjs', executedAt: '2026-11-06T00:00:00.000Z', exitCode: t.status, passed, failed, skipped: skipped ?? 0, environment: `${process.platform} ${process.version}` };
+  const evidence = { schemaVersion: '1.0.0', source: 'local-executed', command: 'node --test --test-reporter=spec tests/cli.test.mjs tests/release-pack.test.mjs', executedAt: '2026-11-06T00:00:00.000Z', exitCode: t.status, passed, failed, skipped: skipped ?? 0, environment: `${process.platform} ${process.version}` };
   self.releaseGate = evaluateGate(self, evidence);
   self.capabilities.testExecution = 'evidence-supplied';
   self.evidence = evidence;

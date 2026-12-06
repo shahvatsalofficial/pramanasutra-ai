@@ -1,0 +1,130 @@
+/** Turn a runner report into evidence counts. This does not run the runner. */
+
+function finish(passed, failed, skipped, kind) {
+  const exitCode = failed > 0 ? 1 : 0;
+  return {
+    schemaVersion: '1.0.0',
+    source: 'local-executed',
+    command: `ingest ${kind}`,
+    executedAt: new Date().toISOString(),
+    exitCode,
+    passed,
+    failed,
+    skipped,
+    environment: null,
+    commit: null
+  };
+}
+
+function junit(text) {
+  const tests = [...text.matchAll(/<testcase\b/g)].length;
+  const failed = [...text.matchAll(/<(?:failure|error)\b/g)].length;
+  const skipped = [...text.matchAll(/<skipped\b/g)].length;
+  return finish(Math.max(0, tests - failed - skipped), failed, skipped, 'junit');
+}
+
+function trx(text) {
+  const row = text.match(/<Counters\b[^>]*>/i);
+  if (!row || !/passed=|failed=|notExecuted=/i.test(row[0])) throw new Error('TRX Counters element has no counts');
+  const num = (name) => {
+    const match = row[0].match(new RegExp(`${name}="(\\d+)"`, 'i'));
+    return match ? Number(match[1]) : 0;
+  };
+  return finish(num('passed'), num('failed'), num('notExecuted'), 'trx');
+}
+
+function tap(text) {
+  let passed = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const skip = /#\s*skip\b/i.test(line);
+    if (/^not ok\b/.test(line)) { if (skip) skipped += 1; else failed += 1; }
+    else if (/^ok\b/.test(line)) { if (skip) skipped += 1; else passed += 1; }
+  }
+  return finish(passed, failed, skipped, 'tap');
+}
+
+function jest(data) {
+  return finish(data.numPassedTests || 0, data.numFailedTests || 0, data.numPendingTests || data.numTodoTests || 0, 'jest');
+}
+
+function mocha(data) {
+  const stats = data.stats || {};
+  return finish(stats.passes || 0, stats.failures || 0, stats.pending || 0, 'mocha');
+}
+
+function pytest(data) {
+  const summary = data.summary || {};
+  return finish(summary.passed || 0, summary.failed || 0, summary.skipped || 0, 'pytest');
+}
+
+function go(text) {
+  let passed = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let row;
+    try { row = JSON.parse(line); } catch { continue; }
+    if (!row.Test) continue;
+    if (row.Action === 'pass') passed += 1;
+    else if (row.Action === 'fail') failed += 1;
+    else if (row.Action === 'skip') skipped += 1;
+  }
+  return finish(passed, failed, skipped, 'go');
+}
+
+function axe(data) {
+  const violations = Array.isArray(data.violations) ? data.violations : [];
+  const failed = violations.filter((item) => item.impact === 'critical' || item.impact === 'serious').length;
+  return finish(failed ? 0 : 1, failed, 0, 'axe');
+}
+
+function lighthouse(data) {
+  const score = data.categories && data.categories.performance ? data.categories.performance.score : null;
+  if (typeof score !== 'number') throw new Error('Lighthouse report has no performance score');
+  const failed = score < 0.5 ? 1 : 0;
+  return finish(failed ? 0 : 1, failed, 0, 'lighthouse');
+}
+
+function stryker(data) {
+  const mutants = Array.isArray(data.mutants) ? data.mutants : [];
+  const killed = mutants.filter((item) => item.status === 'Killed' || item.status === 'killed').length;
+  const survived = mutants.filter((item) => item.status === 'Survived' || item.status === 'survived').length;
+  return finish(killed, survived, 0, 'stryker');
+}
+
+export function detectFormat(text) {
+  const trimmed = text.trim();
+  if (trimmed.includes('<Counters') && trimmed.includes('notExecuted')) return 'trx';
+  if (trimmed.includes('<testcase') || trimmed.includes('<testsuites') || trimmed.includes('<testsuite')) return 'junit';
+  if (trimmed.startsWith('TAP version') || /^ok \d/m.test(trimmed) || /^not ok \d/m.test(trimmed)) return 'tap';
+  if (trimmed.includes('"Action"') && trimmed.includes('"Test"')) return 'go';
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    const data = JSON.parse(trimmed);
+    if (data.numPassedTests !== undefined || data.numFailedTests !== undefined) return 'jest';
+    if (data.stats && data.stats.passes !== undefined) return 'mocha';
+    if (data.summary && (data.summary.passed !== undefined || data.summary.failed !== undefined)) return 'pytest';
+    if (Array.isArray(data.violations)) return 'axe';
+    if (data.categories && data.categories.performance) return 'lighthouse';
+    if (Array.isArray(data.mutants)) return 'stryker';
+  }
+  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse or stryker.');
+}
+
+export function ingestText(text, format = 'auto') {
+  const kind = format === 'auto' ? detectFormat(text) : format;
+  if (kind === 'junit') return junit(text);
+  if (kind === 'trx') return trx(text);
+  if (kind === 'tap') return tap(text);
+  if (kind === 'go') return go(text);
+  const data = JSON.parse(text);
+  if (kind === 'jest') return jest(data);
+  if (kind === 'mocha') return mocha(data);
+  if (kind === 'pytest') return pytest(data);
+  if (kind === 'axe') return axe(data);
+  if (kind === 'lighthouse') return lighthouse(data);
+  if (kind === 'stryker') return stryker(data);
+  throw new Error(`Unsupported format: ${format}`);
+}

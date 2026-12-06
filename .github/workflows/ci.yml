@@ -30,6 +30,15 @@ jobs:
       - run: node packages/cli/bin/pramanasutra.mjs doctor
       - name: Release gate on this repo, using the test run as evidence
         run: node scripts/ci-gate.mjs
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t pramanasutra:local .
+      - run: docker run --rm pramanasutra:local version
   reusable:
     uses: $/.github/workflows/reusable-pramanasutra.yml
     with:

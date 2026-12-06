@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0 - 2026-12-07
+
+### Added
+- `ingest` reads JUnit, TRX, TAP, Jest, Mocha, pytest, Go, axe, Lighthouse and Stryker reports into the evidence schema. It does not run those tools.
+- `attest` and `verify --attestation` check a local sha256 of the evidence bytes. This is not Sigstore and not a signature. Under `policies/strict.json`, a `github` object with no matching local attestation cannot reach ready.
+- `passport` writes an unsigned release summary. `export` writes a map from rule ids to practice names. The map says it is not a certification.
+- `ask` and `mcp` answer from a local report file. They do not call a model or a CVE feed.
+- Scan patterns for a credential-shaped string, an unpinned GitHub Action, hidden Unicode, a Node 16 or 18 engine range, `0.0.0.0/0` in Terraform, `FROM ...:latest`, a database URL with a password, and a workspace package with no detected tests. These are text patterns. No advisory feed is bundled.
+- Skipped tests that outnumber passed tests stay inconclusive.
+- `Dockerfile` (Node 22 Alpine, not published) and `packaging/homebrew/pramanasutra.rb` (not in a tap, no invented digest).
+- Logo files from the Google Drive brand folder: mark and horizontal lockups, used in the README and on the docs pages.
+
+### Not claimed
+- No CVE database, cloud scan, live database check, mutation run, or browser run.
+- No Sigstore, in-toto, or GitHub artifact attestation.
+- Docker Hub and Homebrew taps were not published.
+- npm trusted publishing is still unconnected. This version is not on npm until `npm view pramanasutra version` says `0.5.0`.
+
 ## 0.4.0 - 2026-12-07
 
 ### Fixed

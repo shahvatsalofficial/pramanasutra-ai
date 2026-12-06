@@ -81,7 +81,7 @@ svg('overview', 960, 430, 'How PramanaSutra AI works', 'Your project files, your
   box(30, 170, 250, 90, { title: 'Test results (evidence)', lines: ['JSON from your own runner or CI'], kind: 'brand' }),
   box(30, 295, 250, 80, { title: 'Policy (optional)', lines: ['fail-closed JSON'] }),
   `<rect x="335" y="45" width="280" height="330" rx="14" fill="#ffffff" stroke="${C.accent}" stroke-width="2"/>`,
-  box(355, 62, 240, 80, { title: '1  Scan', lines: ['5 static rules, file and line'], kind: 'info' }),
+  box(355, 62, 240, 80, { title: '1  Scan', lines: ['rules and text patterns'], kind: 'info' }),
   box(355, 160, 240, 80, { title: '2  Check evidence', lines: ['shape, state, binding label'], kind: 'info' }),
   box(355, 258, 240, 100, { title: '3  Gate', lines: ['apply policy to findings', 'and evidence'], kind: 'brand' }),
   arrow([[280, 90], [310, 90], [310, 102], [355, 102]]),
@@ -266,7 +266,7 @@ svg('rules-overview', 960, 500, 'The six static rules', 'FOCUSED_TEST and IGNORE
 svg('components', 960, 430, 'Inside the CLI', 'The bin file parses arguments and sets the exit code. It calls the scanner, the evidence and policy loaders and the report writer, and the installer copies skills into IDE folders.', [
   box(280, 20, 400, 70, { title: 'bin/pramanasutra.mjs', lines: ['parse arguments, dispatch, exit code'], kind: 'brand', mono: true, tsize: 16 }),
   ...[
-    ['scanner.mjs', ['walk files, 6 rules', 'evaluateGate'], 'info', 20],
+    ['scanner.mjs', ['walk files, rules + patterns', 'evaluateGate'], 'info', 20],
     ['evidence.mjs', ['validate JSON', 'classify state'], 'info', 210],
     ['policy.mjs', ['fail-closed load', 'unknown key = error'], 'info', 400],
     ['report.mjs', ['md, html', 'json, sarif'], 'ok', 590],
@@ -279,14 +279,14 @@ svg('components', 960, 430, 'Inside the CLI', 'The bin file parses arguments and
 
 // 13. Proof graphs ----------------------------------------------------------
 const ci = [['Ubuntu', 20], ['Ubuntu', 22], ['Ubuntu', 24], ['Windows', 20], ['Windows', 22], ['Windows', 24]];
-svg('proof-graphs', 960, 470, 'Recorded results', 'Fifty-five of fifty-five unit tests passed locally on 2026-12-07. Fixture precision is still the six labeled fixtures. CI for 0.4.0 is not claimed until the pull request is green.', [
+svg('proof-graphs', 960, 470, 'Recorded results', 'Sixty-seven of sixty-seven unit tests passed locally on 2026-12-07. Fixture precision is still the six labeled fixtures. CI for 0.5.0 is not claimed until the pull request is green.', [
   text(30, 34, 'UNIT TESTS (tests/cli.test.mjs)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
   `<rect x="30" y="46" width="900" height="34" rx="8" fill="${C.ok}"/>`,
-  text(480, 69, '55 passed    0 failed    0 skipped', { size: 15, weight: 700, fill: '#fffffe' }),
+  text(480, 69, '67 passed    0 failed    0 skipped', { size: 15, weight: 700, fill: '#fffffe' }),
   text(30, 120, 'LABELED FIXTURES (rule author wrote them: a regression lock, not field accuracy)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
   `<rect x="30" y="132" width="900" height="34" rx="8" fill="${C.ok}"/>`,
   text(480, 155, '6 of 6 matched the expected rules and gate    0 false positives    0 false negatives', { size: 15, weight: 700, fill: '#fffffe' }),
-  text(30, 206, 'REQUIRED CI JOBS (macOS is not scheduled; 0.4.0 CI is not claimed here)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
+  text(30, 206, 'REQUIRED CI JOBS (macOS is not scheduled; 0.5.0 CI is not claimed here)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
   ...ci.flatMap(([os, n], i) => { const col = i % 3, row = Math.floor(i / 3); const x = 30 + col * 300, y = 222 + row * 78; return [`<rect x="${x}" y="${y}" width="280" height="62" rx="10" fill="${C.okSoft}" stroke="${C.ok}" stroke-width="1.6"/>`, text(x + 140, y + 27, `${os}  Node ${n}`, { size: 15, weight: 700, fill: C.ok }), text(x + 140, y + 48, 'passed', { size: 13, fill: C.ok })]; }),
   text(480, 410, 'Numbers come from docs/proof/test-results.txt, docs/proof/eval-results.json and the GitHub Actions run.', { size: 13, fill: C.mute }),
   text(480, 436, 'Not measured: accuracy on large real repositories, live behaviour in each AI IDE.', { size: 13, fill: C.warn, weight: 700 })

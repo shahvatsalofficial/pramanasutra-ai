@@ -4,6 +4,10 @@ import path from 'node:path';
 import { scanProject, evaluateGate } from '../lib/scanner.mjs';
 import { loadPolicy } from '../lib/policy.mjs';
 import { loadEvidence } from '../lib/evidence.mjs';
+import { ingestText } from '../lib/ingest.mjs';
+import { attestBytes, verifyAttestation } from '../lib/attest.mjs';
+import { passport, controlMap } from '../lib/passport.mjs';
+import { handleMcp } from '../lib/mcp.mjs';
 import { markdown, sarif, writeReports } from '../lib/report.mjs';
 import { supportedIdes, listAgents, installSkills } from '../lib/installer.mjs';
 
@@ -14,19 +18,27 @@ Usage:
   pramanasutra doctor [--json]
   pramanasutra agents list [--json]
   pramanasutra scan --path <dir> [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
-  pramanasutra release-check --path <dir> [--evidence <file>] [--policy <file>] [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
-  pramanasutra verify --evidence <file> [--json]
+  pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
+  pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker]
+  pramanasutra attest --evidence <file> --out <attestation.json>
+  pramanasutra verify --evidence <file> [--attestation <file>] [--json]
+  pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>]
+  pramanasutra export --path <dir> --out <map.json>
+  pramanasutra ask --report <report.json> --question <text>
+  pramanasutra mcp --report <report.json>
   pramanasutra init --ide <${supportedIdes.join('|')}|all> --target <existing-dir> [--force]
   pramanasutra help
 
 Exit codes: 0 READY_FOR_HUMAN_APPROVAL or a non-gate command; 1 invalid input/error; 2 NO_GO; 3 REVIEW_REQUIRED.
+ingest writes evidence JSON. It does not run tests. attest writes a local sha256. It is not Sigstore. passport is unsigned. export is a control-name map, not a certification.
+ask and mcp read a local report. They do not call a model or a CVE feed.
 Every scan and release-check writes report.md, report.html, report.json and report.sarif.json unless you pass --no-report.
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
 Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on']);
+const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question']);
 const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed','--quiet']);
-const COMMANDS = ['version','doctor','agents','scan','release-check','verify','init','help'];
+const COMMANDS = ['version','doctor','agents','scan','release-check','verify','init','help','ingest','attest','passport','export','ask','mcp'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
@@ -79,19 +91,70 @@ export function main(rawArgs=process.argv.slice(2)) {
     }
     if(command==='verify') {
       if(!flags.evidence) throw new Error('Use verify --evidence <file>');
+      const attestation = flags.attestation ? verifyAttestation(fs.readFileSync(flags.evidence), JSON.parse(fs.readFileSync(flags.attestation, 'utf8'))) : null;
       const ev=loadEvidence(flags.evidence);
-      emit(flags.json?ev:`Evidence valid: source=${ev.source}, passed=${ev.passed}, failed=${ev.failed}, exitCode=${ev.exitCode}. Provenance is only as trustworthy as its source.`,!!flags.json);
+      emit(flags.json?{...ev, attestation}:`Evidence valid: source=${ev.source}, passed=${ev.passed}, failed=${ev.failed}, exitCode=${ev.exitCode}. ${attestation?'Local sha256 matches. Not Sigstore.':'Provenance is only as trustworthy as its source.'}`,!!flags.json);
       return 0;
     }
-    if(command==='scan' || command==='release-check') {
+    if(command==='ingest') {
+      if(!flags.input || !flags.out) throw new Error('Use ingest --input <report> --out <evidence.json>');
+      const evidence = ingestText(fs.readFileSync(flags.input, 'utf8'), flags.format || 'auto');
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(flags.out, JSON.stringify(evidence, null, 2));
+      emit(flags.json?evidence:`Wrote ${flags.out}. source=${evidence.source}, passed=${evidence.passed}, failed=${evidence.failed}. The runner was not executed.`,!!flags.json);
+      return evidence.failed > 0 ? 2 : 0;
+    }
+    if(command==='attest') {
+      if(!flags.evidence || !flags.out) throw new Error('Use attest --evidence <file> --out <attestation.json>');
+      const doc = attestBytes(fs.readFileSync(flags.evidence));
+      fs.writeFileSync(flags.out, JSON.stringify(doc, null, 2));
+      emit(flags.json?doc:doc.note,!!flags.json);
+      return 0;
+    }
+    if(command==='ask') {
+      if(!flags.report) throw new Error('Use ask --report <report.json>');
+      const report = JSON.parse(fs.readFileSync(flags.report, 'utf8'));
+      const response = handleMcp({ jsonrpc:'2.0', id:1, method:'tools/call', params:{ name:'ask', arguments:{ question: flags.question || '' } } }, report);
+      console.log(response.result.content[0].text);
+      return 0;
+    }
+    if(command==='mcp') {
+      if(!flags.report) throw new Error('Use mcp --report <report.json>');
+      const report = JSON.parse(fs.readFileSync(flags.report, 'utf8'));
+      const raw = fs.readFileSync(0, 'utf8');
+      const lines = [];
+      for (const line of raw.split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        const response = handleMcp(line, report);
+        if (response) lines.push(JSON.stringify(response));
+      }
+      if (lines.length) console.log(lines.join('\n'));
+      return 0;
+    }
+    if(command==='scan' || command==='release-check' || command==='passport' || command==='export') {
       if(!flags.path) throw new Error(`Use ${command} --path <existing directory>`);
-      if(command==='scan' && (flags.evidence||flags.policy)) throw new Error('--evidence and --policy apply to release-check only');
+      if((command==='passport' || command==='export') && !flags.out) throw new Error(`Use ${command} --path <dir> --out <file>`);
+      if(command==='scan' && (flags.evidence||flags.policy||flags.attestation)) throw new Error('--evidence, --policy and --attestation apply to release-check only');
+      let attestationOk = false;
+      if (flags.attestation) {
+        if (command !== 'release-check' || !flags.evidence) throw new Error('--attestation applies to release-check and needs --evidence');
+        verifyAttestation(fs.readFileSync(flags.evidence), JSON.parse(fs.readFileSync(flags.attestation, 'utf8')));
+        attestationOk = true;
+      }
       const report=scanProject(flags.path, { changed: !!flags.changed });
-      const evidence=flags.evidence && command==='release-check' ? loadEvidence(flags.evidence) : null;
-      report.releaseGate=evaluateGate(report,evidence,loadPolicy(flags.policy));
+      const evidence=flags.evidence && command!=='scan' ? loadEvidence(flags.evidence) : null;
+      report.releaseGate=evaluateGate(report,evidence,loadPolicy(flags.policy),{ attestationOk });
       if(evidence) {
         report.capabilities.testExecution='evidence-supplied';
+        if (/ingest (axe|lighthouse)/.test(evidence.command)) report.capabilities.browser = 'evidence-supplied';
         report.evidence={source:evidence.source,command:evidence.command,executedAt:evidence.executedAt,exitCode:evidence.exitCode,passed:evidence.passed,failed:evidence.failed,skipped:evidence.skipped,environment:evidence.environment,commit:evidence.commit,github:evidence.github};
+      }
+      if (command === 'passport' || command === 'export') {
+        const doc = command === 'passport' ? passport(report, evidence) : controlMap(report);
+        fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+        fs.writeFileSync(flags.out, JSON.stringify(doc, null, 2));
+        if (!flags.quiet) console.log(command === 'passport' ? `Wrote ${flags.out}. Unsigned. Gate: ${report.releaseGate.decision}.` : `Wrote ${flags.out}. Mapping only. Not a certification.`);
+        return command === 'export' ? 0 : ({NO_GO:2,REVIEW_REQUIRED:3}[report.releaseGate.decision]??0);
       }
       const RANK = { critical: 4, high: 3, medium: 2, low: 1 };
       if (flags['fail-on']) {
