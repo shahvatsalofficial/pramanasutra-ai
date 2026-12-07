@@ -23,6 +23,10 @@ jobs:
           results_file: scorecard.sarif
           results_format: sarif
           publish_results: true
+          # Empty until the maintainer stores a fine-grained PAT
+          # (Administration: Read-only, this repository only) as SCORECARD_TOKEN.
+          # The login token is not that secret. An empty value falls back to github.token.
+          repo_token: "${{ secrets.SCORECARD_TOKEN || github.token }}"
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: scorecard.sarif
