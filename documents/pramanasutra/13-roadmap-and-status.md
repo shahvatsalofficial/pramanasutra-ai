@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.3.7. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.5.1. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.5.1
+
+The table below started at 0.3.7. Those rows are still true. Since then the CLI also has `ingest`, `attest`, `verify --attestation`, `passport`, `export`, `ask` and `mcp`. `attest` is a local hash of the evidence bytes. It is not Sigstore and not a signature. The unscoped npm package `pramanasutra` was published at 0.5.0. Confirm 0.5.1 with `npm view pramanasutra version` after this release. The logo files in `docs/brand/` are the README lockup and the mark in the docs header. OpenSSF badge level is Passing. Silver is unmet because one account publishes npm. Gold is not submitted. Scorecard is not 10.
 
 ## Implemented in 0.3.7
 
