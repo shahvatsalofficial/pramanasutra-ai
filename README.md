@@ -165,4 +165,4 @@ Apache-2.0 ([LICENSE](https://github.com/shahvatsalofficial/pramanasutra-ai/blob
 
 ## Contributing
 
-[Maintainer guide](https://shahvatsalofficial.github.io/pramanasutra-ai/15-maintainer-guide.html), [CONTRIBUTING.md](https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/SECURITY.md). Citation: [CITATION.cff](https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/CITATION.cff).
+[Maintainer guide](https://shahvatsalofficial.github.io/pramanasutra-ai/15-maintainer-guide.html), [CONTRIBUTING.md](https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/CONTRIBUTING.md), [report a bug](https://github.com/shahvatsalofficial/pramanasutra-ai/issues), [SECURITY.md](https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/SECURITY.md). Citation: [CITATION.cff](https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/CITATION.cff).

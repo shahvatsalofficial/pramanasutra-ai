@@ -41,6 +41,10 @@
 
 ## Unreleased
 
+### Added
+- The docs footer and the README link to bug reports, contributing, and private vulnerability reporting.
+- `.github/workflows/weekly-status.yml` comments on one open status issue each Monday. It does not open a new issue every week.
+
 ### Fixed
 - The Docker base image is pinned by digest. `SECURITY.md` links to private vulnerability reporting and the security document, so the policy is not only a file name.
 - A backslash in report text is escaped in Markdown, so `\|` can no longer split a table cell.

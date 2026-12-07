@@ -236,7 +236,7 @@ function footer() {
   return `<footer class="site-foot"><div class="foot-in">
 <div class="foot-brand"><a class="brand" href="index.html"><img class="logo-img" src="brand/logo-mark.svg" width="34" height="34" alt=""><span class="brand-name">PramanaSutra <b>AI</b></span></a><p>An offline QA and release check. Evidence first. A person decides.</p><p class="fine">Created by <a href="${AUTHOR}" rel="noopener">Vatsal Shah</a> · <a href="${AUTHOR}" rel="noopener">shahvatsal.com</a> · Apache-2.0</p></div>
 ${GROUPS.map((g) => `<div><p class="foot-title">${esc(g.name)}</p><ul>${g.files.filter((f) => byFile[f]).slice(0, 4).map((f) => `<li><a href="${byFile[f].out}">${esc(byFile[f].title)}</a></li>`).join('')}</ul></div>`).join('')}
-<div><p class="foot-title">Project</p><ul><li><a href="${REPO}" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/pramanasutra" rel="noopener">npm</a></li><li><a href="${REPO}/releases" rel="noopener">Releases</a></li><li><a href="${REPO}/blob/main/llms.txt" rel="noopener">llms.txt</a></li></ul></div>
+<div><p class="foot-title">Project</p><ul><li><a href="${REPO}" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/pramanasutra" rel="noopener">npm</a></li><li><a href="${REPO}/issues" rel="noopener">Report a bug</a></li><li><a href="${REPO}/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li><li><a href="${REPO}/blob/main/SECURITY.md" rel="noopener">Security</a></li></ul></div>
 </div><p class="legal">Version ${esc(pkg.version)}. Decision support, not a certification, compliance attestation or legal advice. Product names belong to their owners; no affiliation is implied.</p></footer>`;
 }
 
