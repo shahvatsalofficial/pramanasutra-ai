@@ -11,6 +11,7 @@ QA and release-readiness agent for Claude Code, Cursor, Codex, GitHub Copilot an
 [![CodeQL](https://github.com/shahvatsalofficial/pramanasutra-ai/actions/workflows/codeql.yml/badge.svg)](https://github.com/shahvatsalofficial/pramanasutra-ai/actions/workflows/codeql.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/LICENSE)
 [![npm](https://img.shields.io/npm/v/pramanasutra.svg)](https://www.npmjs.com/package/pramanasutra)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17646/badge)](https://www.bestpractices.dev/projects/17646)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-339933)
 ![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
 

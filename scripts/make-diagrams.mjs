@@ -279,7 +279,7 @@ svg('components', 960, 430, 'Inside the CLI', 'The bin file parses arguments and
 
 // 13. Proof graphs ----------------------------------------------------------
 const ci = [['Ubuntu', 20], ['Ubuntu', 22], ['Ubuntu', 24], ['Windows', 20], ['Windows', 22], ['Windows', 24]];
-svg('proof-graphs', 960, 470, 'Recorded results', 'Sixty-seven of sixty-seven unit tests passed locally on 2026-12-07. Fixture precision is still the six labeled fixtures. CI for 0.5.0 is not claimed until the pull request is green.', [
+svg('proof-graphs', 960, 470, 'Recorded results', 'Sixty-seven of sixty-seven unit tests passed locally on 2026-12-07. Fixture precision is still the six labeled fixtures. Pull request 8 CI is green, including the image job.', [
   text(30, 34, 'UNIT TESTS (tests/cli.test.mjs)', { size: 13, weight: 700, fill: C.mute, anchor: 'start' }),
   `<rect x="30" y="46" width="900" height="34" rx="8" fill="${C.ok}"/>`,
   text(480, 69, '67 passed    0 failed    0 skipped', { size: 15, weight: 700, fill: '#fffffe' }),
