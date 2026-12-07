@@ -210,6 +210,18 @@ test('--no-report writes nothing',()=>temp(folder=>{
   try{assert.equal(run(['scan','--path',folder,'--no-report'],cwd).status,3);assert.ok(!fs.existsSync(path.join(cwd,'pramanasutra-reports')));}
   finally{fs.rmSync(cwd,{recursive:true,force:true});}
 }));
+test('attest --hash sha512 is accepted and sha1 is not',()=>temp(folder=>{
+  put(folder,'ev.json','{"ok":true}');
+  const good=run(['attest','--evidence',path.join(folder,'ev.json'),'--out',path.join(folder,'att.json'),'--hash','sha512']);
+  assert.equal(good.status,0,good.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(folder,'att.json'),'utf8')).algorithm,'sha512');
+  const bad=run(['attest','--evidence',path.join(folder,'ev.json'),'--hash','sha1','--out',path.join(folder,'no.json')]);
+  assert.equal(bad.status,1);
+  assert.match(bad.stderr,/sha256, sha384, or sha512/);
+  const elsewhere=run(['scan','--path',folder,'--hash','sha256','--no-report']);
+  assert.equal(elsewhere.status,1);
+  assert.match(elsewhere.stderr,/--hash applies to attest only/);
+}));
 test('scan rejects --evidence/--policy; they are release-check only',()=>temp(folder=>{
   cleanProject(folder);assert.equal(run(['scan','--path',folder,'--policy','x.json','--no-report']).status,1);
 }));

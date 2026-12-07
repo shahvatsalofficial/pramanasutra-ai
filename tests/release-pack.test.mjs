@@ -4,12 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ingestText } from '../packages/cli/lib/ingest.mjs';
 import { attestBytes, verifyAttestation } from '../packages/cli/lib/attest.mjs';
 import { handleMcp } from '../packages/cli/lib/mcp.mjs';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
-import { classifyEvidence } from '../packages/cli/lib/evidence.mjs';
+import { classifyEvidence, loadEvidence } from '../packages/cli/lib/evidence.mjs';
+import { signRelease, verifyRelease } from '../scripts/verify-release.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(root, 'packages', 'cli', 'bin', 'pramanasutra.mjs');
@@ -98,6 +100,36 @@ test('local attestation matches bytes and fails after a change', () => temp((fol
   assert.equal(checked.status, 1);
   assert.match(checked.stderr, /do not match/);
 }));
+
+test('attestation hash is sha256, sha384, or sha512', () => {
+  const bytes = Buffer.from('evidence');
+  assert.throws(() => attestBytes(bytes, 'sha1'), /sha256, sha384, or sha512/);
+  const doc = attestBytes(bytes, 'sha512');
+  assert.equal(doc.type, 'local-hash');
+  assert.equal(doc.algorithm, 'sha512');
+  assert.equal(verifyAttestation(bytes, doc).algorithm, 'sha512');
+  assert.throws(() => verifyAttestation(bytes, { ...doc, extra: true }), /Unknown attestation field/);
+});
+
+test('evidence and ingest reject a NUL and an overlong field', () => temp((folder) => {
+  const file = path.join(folder, 'ev.json');
+  fs.writeFileSync(file, JSON.stringify({
+    schemaVersion: '1.0.0', source: 'local-executed', command: 'x\0', executedAt: new Date().toISOString(),
+    exitCode: 0, passed: 1, failed: 0
+  }));
+  assert.throws(() => loadEvidence(file), /command/);
+  assert.throws(() => ingestText('ok\0', 'tap'), /NUL/);
+}));
+
+test('ed25519 release signature matches the bytes and fails after a change', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const pub = publicKey.export({ type: 'spki', format: 'pem' });
+  const priv = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const bytes = Buffer.from('tarball');
+  const signature = signRelease(priv, bytes);
+  assert.equal(verifyRelease(pub, bytes, signature), true);
+  assert.throws(() => verifyRelease(pub, Buffer.from('tarball!'), signature), /does not match/);
+});
 
 test('strict policy refuses a hand-typed github object; recommended does not', () => temp((folder) => {
   clean(folder);

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scanProject, evaluateGate } from '../lib/scanner.mjs';
 import { loadPolicy } from '../lib/policy.mjs';
-import { loadEvidence } from '../lib/evidence.mjs';
+import { loadEvidence, readRegular } from '../lib/evidence.mjs';
 import { ingestText } from '../lib/ingest.mjs';
 import { attestBytes, verifyAttestation } from '../lib/attest.mjs';
 import { passport, controlMap } from '../lib/passport.mjs';
@@ -20,7 +20,7 @@ Usage:
   pramanasutra scan --path <dir> [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
   pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
   pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker]
-  pramanasutra attest --evidence <file> --out <attestation.json>
+  pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512]
   pramanasutra verify --evidence <file> [--attestation <file>] [--json]
   pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>]
   pramanasutra export --path <dir> --out <map.json>
@@ -30,13 +30,21 @@ Usage:
   pramanasutra help
 
 Exit codes: 0 READY_FOR_HUMAN_APPROVAL or a non-gate command; 1 invalid input/error; 2 NO_GO; 3 REVIEW_REQUIRED.
-ingest writes evidence JSON. It does not run tests. attest writes a local sha256. It is not Sigstore. passport is unsigned. export is a control-name map, not a certification.
+ingest writes evidence JSON. It does not run tests. attest writes a local sha256, sha384, or sha512. It is not Sigstore. passport is unsigned. export is a control-name map, not a certification.
 ask and mcp read a local report. They do not call a model or a CVE feed.
 Every scan and release-check writes report.md, report.html, report.json and report.sarif.json unless you pass --no-report.
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
 Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question']);
+const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash']);
+const HASHES = new Set(['sha256', 'sha384', 'sha512']);
+function assign(flags, key, value) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 4096 || /[\0\r\n]/.test(value)) {
+    throw new Error(`--${key} must be one line of at most 4096 characters`);
+  }
+  if (key === 'hash' && !HASHES.has(value)) throw new Error('--hash must be sha256, sha384, or sha512');
+  flags[key] = value;
+}
 const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed','--quiet']);
 const COMMANDS = ['version','doctor','agents','scan','release-check','verify','init','help','ingest','attest','passport','export','ask','mcp'];
 function parse(raw) {
@@ -45,13 +53,13 @@ function parse(raw) {
     const word=raw[i];
     const eq = word.indexOf('=');
     if (eq > 2 && word.startsWith('--') && OPTION_VALUE.has(word.slice(0, eq))) {
-      flags[word.slice(2, eq)] = word.slice(eq + 1);
+      assign(flags, word.slice(2, eq), word.slice(eq + 1));
       continue;
     }
     if(OPTION_FLAG.has(word)) {flags[word.slice(2)]=true;continue;}
     if(OPTION_VALUE.has(word)) {
       if(!raw[i+1] || raw[i+1].startsWith('--')) throw new Error(`Missing value for ${word}`);
-      flags[word.slice(2)]=raw[++i];continue;
+      assign(flags, word.slice(2), raw[++i]);continue;
     }
     if(word==='--help'||word==='-h'||word==='--version'||word==='-v') { words.push(word); continue; }
     if(word.startsWith('-')) throw new Error(`Unknown option: ${word}`);
@@ -74,6 +82,7 @@ export function main(rawArgs=process.argv.slice(2)) {
   try {
     const { flags, words }=parse(rawArgs);
     const command=words[0] || 'help';
+    if (flags.hash && command !== 'attest') throw new Error('--hash applies to attest only');
     if(command==='help' || command==='--help' || command==='-h') {console.log(HELP);return 0;}
     if(command==='version' || command==='--version' || command==='-v') {emit(flags.json?{product:'PramanaSutra AI',version:VERSION}:`PramanaSutra AI ${VERSION}`,!!flags.json);return 0;}
     if(command==='doctor') {
@@ -91,14 +100,14 @@ export function main(rawArgs=process.argv.slice(2)) {
     }
     if(command==='verify') {
       if(!flags.evidence) throw new Error('Use verify --evidence <file>');
-      const attestation = flags.attestation ? verifyAttestation(fs.readFileSync(flags.evidence), JSON.parse(fs.readFileSync(flags.attestation, 'utf8'))) : null;
+      const attestation = flags.attestation ? verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8'))) : null;
       const ev=loadEvidence(flags.evidence);
       emit(flags.json?{...ev, attestation}:`Evidence valid: source=${ev.source}, passed=${ev.passed}, failed=${ev.failed}, exitCode=${ev.exitCode}. ${attestation?'Local sha256 matches. Not Sigstore.':'Provenance is only as trustworthy as its source.'}`,!!flags.json);
       return 0;
     }
     if(command==='ingest') {
       if(!flags.input || !flags.out) throw new Error('Use ingest --input <report> --out <evidence.json>');
-      const evidence = ingestText(fs.readFileSync(flags.input, 'utf8'), flags.format || 'auto');
+      const evidence = ingestText(readRegular(flags.input, 20_000_000, '--input must be a regular file (not a symlink)', 'Input report is too large').toString('utf8'), flags.format || 'auto');
       fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
       fs.writeFileSync(flags.out, JSON.stringify(evidence, null, 2));
       emit(flags.json?evidence:`Wrote ${flags.out}. source=${evidence.source}, passed=${evidence.passed}, failed=${evidence.failed}. The runner was not executed.`,!!flags.json);
@@ -106,22 +115,25 @@ export function main(rawArgs=process.argv.slice(2)) {
     }
     if(command==='attest') {
       if(!flags.evidence || !flags.out) throw new Error('Use attest --evidence <file> --out <attestation.json>');
-      const doc = attestBytes(fs.readFileSync(flags.evidence));
+      const doc = attestBytes(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), flags.hash || 'sha256');
       fs.writeFileSync(flags.out, JSON.stringify(doc, null, 2));
       emit(flags.json?doc:doc.note,!!flags.json);
       return 0;
     }
     if(command==='ask') {
       if(!flags.report) throw new Error('Use ask --report <report.json>');
-      const report = JSON.parse(fs.readFileSync(flags.report, 'utf8'));
+      const report = JSON.parse(readRegular(flags.report, 5_000_000, '--report must be a regular file (not a symlink)', 'Report file is too large').toString('utf8'));
+      if (!report || typeof report !== 'object' || Array.isArray(report)) throw new Error('--report must be a JSON object');
       const response = handleMcp({ jsonrpc:'2.0', id:1, method:'tools/call', params:{ name:'ask', arguments:{ question: flags.question || '' } } }, report);
       console.log(response.result.content[0].text);
       return 0;
     }
     if(command==='mcp') {
       if(!flags.report) throw new Error('Use mcp --report <report.json>');
-      const report = JSON.parse(fs.readFileSync(flags.report, 'utf8'));
+      const report = JSON.parse(readRegular(flags.report, 5_000_000, '--report must be a regular file (not a symlink)', 'Report file is too large').toString('utf8'));
+      if (!report || typeof report !== 'object' || Array.isArray(report)) throw new Error('--report must be a JSON object');
       const raw = fs.readFileSync(0, 'utf8');
+      if (raw.length > 1_000_000) throw new Error('MCP input is too large');
       const lines = [];
       for (const line of raw.split(/\r?\n/)) {
         if (!line.trim()) continue;
@@ -133,12 +145,13 @@ export function main(rawArgs=process.argv.slice(2)) {
     }
     if(command==='scan' || command==='release-check' || command==='passport' || command==='export') {
       if(!flags.path) throw new Error(`Use ${command} --path <existing directory>`);
+      if ((command === 'scan' || command === 'release-check') && flags.format && !['json', 'sarif', 'md'].includes(flags.format)) throw new Error('--format must be json, sarif, or md');
       if((command==='passport' || command==='export') && !flags.out) throw new Error(`Use ${command} --path <dir> --out <file>`);
       if(command==='scan' && (flags.evidence||flags.policy||flags.attestation)) throw new Error('--evidence, --policy and --attestation apply to release-check only');
       let attestationOk = false;
       if (flags.attestation) {
         if (command !== 'release-check' || !flags.evidence) throw new Error('--attestation applies to release-check and needs --evidence');
-        verifyAttestation(fs.readFileSync(flags.evidence), JSON.parse(fs.readFileSync(flags.attestation, 'utf8')));
+        verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8')));
         attestationOk = true;
       }
       const report=scanProject(flags.path, { changed: !!flags.changed });

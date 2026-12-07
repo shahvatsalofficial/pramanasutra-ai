@@ -6,11 +6,11 @@ By opening a pull request you certify the [Developer Certificate of Origin 1.1](
 
 ## Style
 
-JavaScript in this repository is ECMAScript modules with LF line endings. `npm run quality` is the check that must pass. It rejects an unpinned third-party GitHub Action, a generated-file drift, and a coverage drop under the floors in `package.json`. Match the surrounding file. Do not add a runtime dependency.
+JavaScript in this repository is ECMAScript modules with LF line endings. `npm run quality` is the check that must pass. On `packages/cli` and `tests` it rejects `require()`, `module.exports`, `var`, a CRLF line ending, and these deprecated Node APIs: `url.parse`, `fs.exists`, `new Buffer`, `process.binding`, `SlowBuffer`, and `punycode`. It also rejects an unpinned third-party GitHub Action. `npm test` runs Node with `--throw-deprecation` and `--pending-deprecation`, and a warning other than `ExperimentalWarning` fails the run. Match the surrounding file. Do not add a runtime dependency.
 
 ## Review
 
-A change reaches `main` only as a pull request with the required CI checks green. The reviewer looks for a test when behavior changes, no customer data, and no claim the tool does not implement (no CVE feed, no Sigstore, no certification). Today the maintainer is the only reviewer. Branch protection does not require a second person. See [GOVERNANCE.md](GOVERNANCE.md).
+A change reaches `main` only as a pull request with the required CI checks green. The reviewer looks for a test when behavior changes, no customer data, and no claim the tool does not implement (no CVE feed, no Sigstore, no certification). Review requests go to the maintainer and to @vatsalshah-ai. Branch protection does not require that second approval. See [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Small tasks for a first contribution
 
