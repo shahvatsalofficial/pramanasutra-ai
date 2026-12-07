@@ -8,6 +8,8 @@ By opening a pull request you certify the [Developer Certificate of Origin 1.1](
 
 JavaScript in this repository is ECMAScript modules with LF line endings. `npm run quality` is the check that must pass. On `packages/cli` and `tests` it rejects `require()`, `module.exports`, `var`, a CRLF line ending, and these deprecated Node APIs: `url.parse`, `fs.exists`, `new Buffer`, `process.binding`, `SlowBuffer`, and `punycode`. It also rejects an unpinned third-party GitHub Action. `npm test` runs Node with `--throw-deprecation` and `--pending-deprecation`, and a warning other than `ExperimentalWarning` fails the run. Match the surrounding file. Do not add a runtime dependency.
 
+User-visible report sentences live in `packages/cli/locales/en.json`. `--lang <code>` loads `packages/cli/locales/<code>.json` and replaces those values. Missing keys stay English. The command-line tool prints text, so a screen reader can read it. Documentation pages set `lang="en"`, include a skip link and a `main` landmark, and name buttons and images. `npm test` checks those landmarks on every page in `docs/`.
+
 ## Review
 
 A change reaches `main` only as a pull request with the required CI checks green. The reviewer looks for a test when behavior changes, no customer data, and no claim the tool does not implement (no CVE feed, no Sigstore, no certification). Review requests go to the maintainer and to @vatsalshah-ai. Branch protection does not require that second approval. See [GOVERNANCE.md](GOVERNANCE.md).

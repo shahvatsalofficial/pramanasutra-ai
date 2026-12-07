@@ -1,0 +1,18 @@
+{
+  "gate.NO_GO": "Blocking issue found. Do not release until it is fixed and re-checked.",
+  "gate.REVIEW_REQUIRED": "Evidence is missing or incomplete. A human must review before any release decision.",
+  "gate.READY_FOR_HUMAN_APPROVAL": "All policy checks passed. A human must still approve; this is never a deploy order.",
+  "notRun": "Tests executed by PramanaSutra: NO (static scan only). Executed-test results count only when supplied as evidence.",
+  "binding.none": "Evidence binding: none. No evidence file was supplied.",
+  "binding.github": "Evidence binding: ci-environment. The file names a repository, commit, run id and workflow. PramanaSutra did not verify those values with GitHub. A person can still write them by hand.",
+  "binding.unbound": "Evidence binding: unbound. This JSON is not tied to a CI identity. A passing file is not proof the command ran.",
+  "limit.heuristic": "Heuristic checks do not prove the absence of bugs or release readiness.",
+  "limit.notRun": "No target tests, security scanners, browser, load tests or deploy checks were run by this tool.",
+  "limit.support": "This report is decision support, not a compliance certification or legal advice.",
+  "cap.staticAudit": "Source text was inspected with heuristic rules.",
+  "cap.testExecution": "not-run means this tool did not execute tests. evidence-supplied means an evidence file was attached.",
+  "cap.browser": "No browser was launched.",
+  "cap.securityScan": "This is not a vulnerability scanner.",
+  "cap.performanceTest": "No load or timing test was run.",
+  "cap.aiInference": "The CLI did not call a model."
+}
