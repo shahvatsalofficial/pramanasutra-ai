@@ -42,6 +42,7 @@
 ## Unreleased
 
 ### Fixed
+- The Docker base image is pinned by digest. `SECURITY.md` links to private vulnerability reporting and the security document, so the policy is not only a file name.
 - A backslash in report text is escaped in Markdown, so `\|` can no longer split a table cell.
 - Policy, evidence, ignore and test files are checked and read through one file descriptor; a swapped file or link cannot slip between the check and the read.
 - The CI gate writes its evidence in a private temporary directory.
