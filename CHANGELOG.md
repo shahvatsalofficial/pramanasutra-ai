@@ -42,6 +42,8 @@
 ## Unreleased
 
 ### Added
+- `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, and `ASSURANCE.md`. `SECURITY.md` now says how a vulnerability report is acknowledged, fixed, and disclosed. `CONTRIBUTING.md` states the Developer Certificate of Origin, the review bar, and three small first tasks.
+- The README links the OpenSSF Passing badge. The docs homepage counts 6 static rules and 67/67 tests.
 - The docs footer and the README link to bug reports, contributing, and private vulnerability reporting.
 - `.github/workflows/weekly-status.yml` comments on one open status issue each Monday. It does not open a new issue every week.
 

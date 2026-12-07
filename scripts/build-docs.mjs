@@ -331,7 +331,7 @@ ${sidebar(null).replace('class="sidebar"', 'class="sidebar drawer-only"')}
 <div class="hero-art">${fig('diagrams/overview.svg', 'Your project files, test results and policy go into the pramanasutra command. It writes four report files and an exit code, and a person decides.', { cls: 'hero-fig' })}</div>
 </div></section>
 <section class="statband" aria-label="Facts about this version"><div class="wrap"><ul>
-<li><b>5</b><span>static rules</span></li><li><b>17</b><span>agent skills</span></li><li><b>4</b><span>report files</span></li><li><b>0</b><span>runtime dependencies</span></li><li><b>43/43</b><span>tests passing</span></li>
+<li><b>6</b><span>static rules</span></li><li><b>17</b><span>agent skills</span></li><li><b>4</b><span>report files</span></li><li><b>0</b><span>runtime dependencies</span></li><li><b>67/67</b><span>tests passing</span></li>
 </ul></div></section>
 <section class="sec"><div class="wrap"><p class="kicker">What it does</p><h2>Honest answers, with receipts</h2><p class="sub">Most tools tell you a build is green. This one tells you what was checked, what was claimed, and what nobody proved.</p><div class="feat-grid">${features}</div></div></section>
 <section class="sec alt"><div class="wrap"><p class="kicker">How it works</p><h2>Three steps. Five minutes.</h2>
