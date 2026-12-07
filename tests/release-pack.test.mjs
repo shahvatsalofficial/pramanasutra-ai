@@ -200,7 +200,7 @@ test('ask and mcp answer from a local report only', () => temp((folder) => {
 
 test('docker and homebrew files do not claim a published image or tap', () => {
   const docker = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
-  assert.match(docker, /node:22-alpine/);
+  assert.match(docker, /node:22-alpine@sha256:[0-9a-f]{64}/);
   assert.equal(docker.includes(':latest'), false);
   const formula = fs.readFileSync(path.join(root, 'packaging', 'homebrew', 'pramanasutra.rb'), 'utf8');
   assert.match(formula, /not in a tap/);
