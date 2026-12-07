@@ -14,3 +14,20 @@ The CLI is a local, read-only scanner with no runtime dependencies and no networ
 3. The advisory is published when a fix is released. There is no separate disclosure clock because no vulnerability report has arrived.
 
 The project's own argument for the requirements it does state is [ASSURANCE.md](ASSURANCE.md). That file is not an independent review.
+
+## Attestation hashes
+
+`attest` writes a local hash of the evidence file. The default is SHA-256. `--hash sha384` and `--hash sha512` select the other two SHA-2 hashes this release accepts. SHA-1 is rejected. The hash is not a signature. Anyone who can edit the evidence file and the attestation file can forge it.
+
+## Verifying the npm package
+
+The npm package `pramanasutra@0.5.0` is signed with ed25519. The private key is not in this repository, not in the npm package, and not on the documentation site. The public key is [packaging/keys/release-ed25519.pub.pem](packaging/keys/release-ed25519.pub.pem). The signature record is [packaging/signatures/pramanasutra-0.5.0.json](packaging/signatures/pramanasutra-0.5.0.json).
+
+Check the registry tarball against that key:
+
+```bash
+npm pack pramanasutra@0.5.0 --pack-destination ./tmp
+node scripts/verify-release.mjs ./tmp/pramanasutra-0.5.0.tgz
+```
+
+Use the public key from this repository. A key found inside the tarball is not the trust root. This signature is not npm provenance and not Sigstore.

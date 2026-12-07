@@ -18,6 +18,22 @@ for (const f of files) {
   if (/\.(mjs|js|css|md|yml|json|svg)$/.test(f) && !f.startsWith('fixtures/') && /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(read(f))) {
     problems.push(`${f}: contains a control character (a lost "\\b" in a regex looks like this)`);
   }
+  if (/^(packages\/cli|tests)\/.*\.mjs$/.test(f)) {
+    const source = read(f);
+    const banned = [
+      ['use LF line endings', '\r'],
+      ['use import, not require()', 'req' + 'uire('],
+      ['use export, not module.exports', 'module' + '.exports'],
+      ['use let or const, not var', 'var '],
+      ['use Buffer.from, not new Buffer()', 'new ' + 'Buffer('],
+      ['do not use deprecated url.parse()', 'url' + '.parse('],
+      ['do not use deprecated fs.exists()', 'fs' + '.exists('],
+      ['do not use process.binding()', 'process' + '.binding('],
+      ['do not use deprecated SlowBuffer', 'Slow' + 'Buffer'],
+      ['do not use deprecated punycode', 'puny' + 'code']
+    ];
+    for (const [why, needle] of banned) if (source.includes(needle)) problems.push(`${f}: ${why}`);
+  }
   if (/^(packages|scripts|tests)\/.*\.mjs$/.test(f)) {
     try { execFileSync(process.execPath, ['--check', f], { cwd: root, stdio: 'pipe' }); } catch { problems.push(`${f}: syntax error`); }
   }

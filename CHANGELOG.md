@@ -42,6 +42,11 @@
 ## Unreleased
 
 ### Added
+- `attest --hash` accepts `sha256` (the default), `sha384`, or `sha512`. SHA-1 is rejected. The result is still a local hash, not a signature.
+- Policy, evidence, attestation, ingest format, CLI flags, and `ask`/`mcp` report files are allowlisted. A NUL, an overlong field, an unknown attestation field, or a symlink is rejected.
+- `npm test` fails on a Node deprecation. `npm run quality` rejects `require()`, `var`, CRLF, and a set of deprecated Node APIs in `packages/cli` and `tests`.
+- The npm tarball `pramanasutra-0.5.0.tgz` has an ed25519 signature in `packaging/signatures/`. `node scripts/verify-release.mjs` checks it. The private key is not in the repository. This is not npm provenance and not Sigstore.
+- Review requests also go to @vatsalshah-ai. That account is not an admin and cannot publish npm. Branch protection still does not require a second approval.
 - `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, and `ASSURANCE.md`. `SECURITY.md` now says how a vulnerability report is acknowledged, fixed, and disclosed. `CONTRIBUTING.md` states the Developer Certificate of Origin, the review bar, and three small first tasks.
 - The README links the OpenSSF Passing badge. The docs homepage counts 6 static rules and 67/67 tests.
 - The docs footer and the README link to bug reports, contributing, and private vulnerability reporting.

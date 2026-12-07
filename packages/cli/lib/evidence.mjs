@@ -5,6 +5,15 @@ const SOURCES = new Set(['local-executed', 'ci-ingested', 'external-unverified']
 const MAX_EVIDENCE_BYTES = 1_000_000;
 const count = (v) => Number.isInteger(v) && v >= 0;
 
+function boundedText(value, max, label, errors) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.length > max || value.includes('\0')) {
+    errors.push(`${label} must be text up to ${max} characters when present`);
+    return null;
+  }
+  return value;
+}
+
 /**
  * Reads a regular file through one descriptor, so what is checked is what is read.
  * Symbolic links are refused. O_NONBLOCK keeps a named pipe from hanging the open.
@@ -36,7 +45,7 @@ export function validateEvidence(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Evidence must be a JSON object');
   if (data.schemaVersion !== '1.0.0') errors.push('schemaVersion must be "1.0.0"');
   if (!SOURCES.has(data.source)) errors.push(`source must be one of: ${[...SOURCES].join(', ')}`);
-  if (typeof data.command !== 'string' || !data.command.trim()) errors.push('command must be a non-empty string');
+  if (typeof data.command !== 'string' || !data.command.trim() || data.command.length > 4000 || data.command.includes('\0')) errors.push('command must be text up to 4000 characters');
   if (typeof data.executedAt !== 'string' || Number.isNaN(Date.parse(data.executedAt))) errors.push('executedAt must be an ISO-8601 timestamp');
   if (!Number.isInteger(data.exitCode)) errors.push('exitCode must be an integer');
   if (!count(data.passed)) errors.push('passed must be a non-negative integer');
@@ -48,20 +57,20 @@ export function validateEvidence(data) {
     if (!g || typeof g !== 'object' || Array.isArray(g)) errors.push('github must be an object when present');
     else {
       for (const key of ['repository', 'sha', 'runId', 'workflow']) {
-        if (typeof g[key] !== 'string' || !g[key].trim()) errors.push(`github.${key} must be a non-empty string`);
+        if (typeof g[key] !== 'string' || !g[key].trim() || g[key].length > 300 || g[key].includes('\0')) errors.push(`github.${key} must be text up to 300 characters`);
       }
       if (!errors.some((item) => item.startsWith('github.'))) {
         github = { repository: g.repository, sha: g.sha, runId: g.runId, workflow: g.workflow };
       }
     }
   }
+  const environment = boundedText(data.environment, 200, 'environment', errors);
+  const commit = boundedText(data.commit, 128, 'commit', errors);
   if (errors.length) throw new Error(`Invalid evidence: ${errors.join('; ')}`);
   return {
     schemaVersion: data.schemaVersion, source: data.source, command: data.command, executedAt: data.executedAt,
     exitCode: data.exitCode, passed: data.passed, failed: data.failed, skipped: data.skipped ?? 0,
-    environment: typeof data.environment === 'string' ? data.environment : null,
-    commit: typeof data.commit === 'string' ? data.commit : null,
-    github
+    environment, commit, github
   };
 }
 

@@ -113,7 +113,11 @@ export function detectFormat(text) {
   throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse or stryker.');
 }
 
+const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker']);
+
 export function ingestText(text, format = 'auto') {
+  if (!FORMATS.has(format)) throw new Error(`Unsupported format: ${format}`);
+  if (typeof text !== 'string' || text.includes('\0')) throw new Error('Report text must not contain a NUL');
   const kind = format === 'auto' ? detectFormat(text) : format;
   if (kind === 'junit') return junit(text);
   if (kind === 'trx') return trx(text);

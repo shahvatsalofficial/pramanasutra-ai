@@ -1,0 +1,8 @@
+{
+  "package": "pramanasutra",
+  "version": "0.5.0",
+  "artifact": "pramanasutra-0.5.0.tgz",
+  "algorithm": "ed25519",
+  "sha256": "6b337844f3ffb219c674e968eac74e2ce3d8440c323fbfcadae0c3214dc8b182",
+  "signature": "bYWiGpXYvUBvLBWLLBlqgvD3EcORD1q5SNN3YSoPoI6/tM99kIxKlrfJaB2xUtpL9XqZP+1z1rOB6ib79p3ICg=="
+}

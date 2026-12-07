@@ -64,14 +64,14 @@
     "packaging/homebrew/pramanasutra.rb"
   ],
   "scripts": {
-    "test": "node --test tests/cli.test.mjs tests/release-pack.test.mjs",
+    "test": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test tests/cli.test.mjs tests/release-pack.test.mjs",
     "proof": "node scripts/generate-proof.mjs",
     "docs": "node scripts/build-docs.mjs",
     "diagrams": "node scripts/make-diagrams.mjs",
     "release:prep": "node scripts/release-prep.mjs",
     "gate": "node scripts/ci-gate.mjs",
     "quality": "node scripts/quality-check.mjs",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=packages/cli/** --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=85 tests/cli.test.mjs tests/release-pack.test.mjs",
+    "coverage": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test --experimental-test-coverage --test-coverage-include=packages/cli/** --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=85 tests/cli.test.mjs tests/release-pack.test.mjs",
     "doctor": "node packages/cli/bin/pramanasutra.mjs doctor",
     "scan:example": "node packages/cli/bin/pramanasutra.mjs scan --path examples/sample-app --out reports/example",
     "gate:example": "node packages/cli/bin/pramanasutra.mjs release-check --path examples/sample-app --out reports/example"
