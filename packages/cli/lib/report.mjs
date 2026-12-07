@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { text } from './i18n.mjs';
 
 export const escapeHtml = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const escMd = (value) => String(value).replace(/\\/g, '\\\\').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
@@ -14,24 +15,26 @@ const codeSpan = (value) => {
 const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'];
 const loc = (f) => `${f.evidence.path}${f.evidence.line ? ':' + f.evidence.line : ''}`;
 const sevCounts = (report) => Object.fromEntries(SEVERITIES.map(s => [s, report.findings.filter(f => f.severity === s).length]));
-const GATE_TEXT = {
-  NO_GO: 'Blocking issue found. Do not release until it is fixed and re-checked.',
-  REVIEW_REQUIRED: 'Evidence is missing or incomplete. A human must review before any release decision.',
-  READY_FOR_HUMAN_APPROVAL: 'All policy checks passed. A human must still approve; this is never a deploy order.'
-};
 const CI_NONE = 'None recognised (GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, Bitbucket Pipelines, CircleCI, Buildkite, Drone, Woodpecker).';
-const NOT_RUN = 'Tests executed by PramanaSutra: NO (static scan only). Executed-test results count only when supplied as evidence.';
 
-export function bindingText(ev) {
-  if (!ev) return 'Evidence binding: none. No evidence file was supplied.';
-  if (ev.github) return 'Evidence binding: ci-environment. The file names a repository, commit, run id and workflow. PramanaSutra did not verify those values with GitHub. A person can still write them by hand.';
-  return 'Evidence binding: unbound. This JSON is not tied to a CI identity. A passing file is not proof the command ran.';
+export function bindingText(ev, messages = text()) {
+  if (!ev) return messages['binding.none'];
+  if (ev.github) return messages['binding.github'];
+  return messages['binding.unbound'];
 }
-const LIMITS = [
-  'Heuristic checks do not prove the absence of bugs or release readiness.',
-  'No target tests, security scanners, browser, load tests or deploy checks were run by this tool.',
-  'This report is decision support, not a compliance certification or legal advice.'
-];
+function limits(messages) {
+  return [messages['limit.heuristic'], messages['limit.notRun'], messages['limit.support']];
+}
+function capHelp(messages) {
+  return {
+    staticAudit: messages['cap.staticAudit'],
+    testExecution: messages['cap.testExecution'],
+    browser: messages['cap.browser'],
+    securityScan: messages['cap.securityScan'],
+    performanceTest: messages['cap.performanceTest'],
+    aiInference: messages['cap.aiInference']
+  };
+}
 
 function listOrNote(items, empty) {
   if (!items.length) return [empty, ''];
@@ -44,6 +47,8 @@ export function markdown(report) {
   const gate = report.releaseGate;
   const c = sevCounts(report);
   const ev = report.evidence || null;
+  const messages = text(report.locale);
+  const caps = capHelp(messages);
   const L = [];
   L.push('# PramanaSutra AI: QA & Release Audit Report', '');
   L.push('This audit is four files with the same facts: **report.md** (this file), **report.html** (open in a browser), **report.json** (for tools) and **report.sarif.json** (SARIF 2.1.0 for code scanning). A static finding is text the scanner saw. It is not a test PramanaSutra ran.', '');
@@ -54,12 +59,12 @@ export function markdown(report) {
   L.push(`| **Release decision** | **${gate ? gate.decision : 'Not evaluated'}** |`);
   if (gate) L.push(`| Policy | ${escMd(gate.policy)} |`, `| Supplied test evidence | ${escMd(gate.evidenceState)} |`);
   L.push('');
-  if (gate) L.push(`> **${gate.decision}.** ${GATE_TEXT[gate.decision]}`, '');
-  L.push('## Summary', '', `- Files inspected: ${report.inventory.fileCount}`, `- Test files detected: ${report.inventory.testFiles.length}`, `- CI workflows detected: ${report.inventory.ciWorkflows.length}`, `- Manifests detected: ${report.inventory.manifests.length}`, `- Findings: ${report.findings.length} (${SEVERITIES.map(s => `${s} ${c[s]}`).join(', ')})`, `- ${NOT_RUN}`, '');
+  if (gate) L.push(`> **${gate.decision}.** ${messages[`gate.${gate.decision}`]}`, '');
+  L.push('## Summary', '', `- Files inspected: ${report.inventory.fileCount}`, `- Test files detected: ${report.inventory.testFiles.length}`, `- CI workflows detected: ${report.inventory.ciWorkflows.length}`, `- Manifests detected: ${report.inventory.manifests.length}`, `- Findings: ${report.findings.length} (${SEVERITIES.map(s => `${s} ${c[s]}`).join(', ')})`, `- ${messages.notRun}`, '');
   L.push('## Supplied test evidence', '');
   if (!ev) {
     L.push('No evidence file was supplied. Counts below are not test results. The release gate cannot treat the suite as passed.', '');
-    L.push(bindingText(ev), '');
+    L.push(bindingText(ev, messages), '');
   } else {
     L.push('These numbers come from the evidence file the operator supplied. PramanaSutra did not run that command.', '');
     L.push('| Field | Value |', '|---|---|');
@@ -79,7 +84,7 @@ export function markdown(report) {
       L.push(`| GitHub workflow | \`${escMd(ev.github.workflow)}\` |`);
     }
     L.push('');
-    L.push(bindingText(ev), '');
+    L.push(bindingText(ev, messages), '');
   }
   L.push('## Findings at a glance', '');
   if (!report.findings.length) L.push('No static issues detected. This does **not** mean the project is release-ready; other checks were not run.', '');
@@ -102,19 +107,11 @@ export function markdown(report) {
     L.push(...listOrNote(report.inventory.changedFiles, 'git reported no changed files.'));
   }
   L.push('## Capabilities', '', '| Capability | State | What that means |', '|---|---|---|');
-  const capHelp = {
-    staticAudit: 'Source text was inspected with heuristic rules.',
-    testExecution: 'not-run means this tool did not execute tests. evidence-supplied means an evidence file was attached.',
-    browser: 'No browser was launched.',
-    securityScan: 'This is not a vulnerability scanner.',
-    performanceTest: 'No load or timing test was run.',
-    aiInference: 'The CLI did not call a model.'
-  };
-  for (const [k, v] of Object.entries(report.capabilities)) L.push(`| ${escMd(k)} | ${escMd(v)} | ${escMd(capHelp[k] || '')} |`);
+  for (const [k, v] of Object.entries(report.capabilities)) L.push(`| ${escMd(k)} | ${escMd(v)} | ${escMd(caps[k] || '')} |`);
   L.push('', '## Release gate reasons', '');
   for (const r of (gate ? gate.reasons : ['Not requested'])) L.push(`- ${escMd(r)}`);
   L.push('', '## Limitations', '');
-  for (const lim of [...report.limitations, ...LIMITS]) L.push(`- ${escMd(lim)}`);
+  for (const lim of [...report.limitations, ...limits(messages)]) L.push(`- ${escMd(lim)}`);
   L.push('', '---', '*Created by [Vatsal Shah](https://shahvatsal.com). Official site: [shahvatsal.com](https://shahvatsal.com). Generated locally; nothing was sent over the network. Same audit: report.html, report.json and report.sarif.json.*', '');
   return L.join('\n');
 }
@@ -141,24 +138,19 @@ export function html(report) {
   const c = sevCounts(report);
   const e = escapeHtml;
   const ev = report.evidence || null;
+  const messages = text(report.locale);
+  const capsText = capHelp(messages);
+  const lang = e(report.locale || 'en');
   const row = (cells) => `<tr>${cells.map(x => `<td>${x}</td>`).join('')}</tr>`;
   const glance = report.findings.map(f => row([`<span class="pill ${e(f.severity)}">${e(f.severity)}</span>`, `<code>${e(f.ruleId)}</code>`, `<code>${e(loc(f))}</code>`, e(f.recommendation)])).join('');
   const cards = report.findings.map(f => `<article class="card"><h3 style="margin:.1rem 0"><span class="pill ${e(f.severity)}">${e(f.severity)}</span> ${e(f.title)}</h3><p class="muted">Rule <code>${e(f.ruleId)}</code> &middot; confidence ${e(f.confidence)} &middot; ${e(f.status)} &middot; <code>${e(loc(f))}</code></p><p><strong>Why it matters:</strong> ${e(f.description)}</p><p><strong>Fix:</strong> ${e(f.recommendation)}</p></article>`).join('\n');
-  const capHelp = {
-    staticAudit: 'Source text was inspected with heuristic rules.',
-    testExecution: 'not-run means this tool did not execute tests. evidence-supplied means an evidence file was attached.',
-    browser: 'No browser was launched.',
-    securityScan: 'This is not a vulnerability scanner.',
-    performanceTest: 'No load or timing test was run.',
-    aiInference: 'The CLI did not call a model.'
-  };
-  const caps = Object.entries(report.capabilities).map(([k, v]) => `<tr><th scope="row">${e(k)}</th><td><code>${e(v)}</code></td><td>${e(capHelp[k] || '')}</td></tr>`).join('');
+  const caps = Object.entries(report.capabilities).map(([k, v]) => `<tr><th scope="row">${e(k)}</th><td><code>${e(v)}</code></td><td>${e(capsText[k] || '')}</td></tr>`).join('');
   const reasons = (gate ? gate.reasons : ['Not requested']).map(x => `<li>${e(x)}</li>`).join('');
-  const lims = [...report.limitations, ...LIMITS].map(x => `<li>${e(x)}</li>`).join('');
+  const lims = [...report.limitations, ...limits(messages)].map(x => `<li>${e(x)}</li>`).join('');
   const stat = (n, label) => `<div class="stat card"><b>${e(n)}</b><span>${e(label)}</span></div>`;
   const fileList = (items, empty) => items.length ? `<ul>${items.slice(0, 40).map(x => `<li><code>${e(x)}</code></li>`).join('')}${items.length > 40 ? `<li>… ${e(items.length - 40)} more not listed.</li>` : ''}</ul>` : `<p>${e(empty)}</p>`;
   const evidence = !ev
-    ? `<p>No evidence file was supplied. Counts on this page are not test results. The release gate cannot treat the suite as passed.</p><p>${e(bindingText(ev))}</p>`
+    ? `<p>No evidence file was supplied. Counts on this page are not test results. The release gate cannot treat the suite as passed.</p><p>${e(bindingText(ev, messages))}</p>`
     : `<p>These numbers come from the evidence file the operator supplied. PramanaSutra did not run that command.</p><table><tbody>
 <tr><th scope="row">Source</th><td><code>${e(ev.source)}</code></td></tr>
 <tr><th scope="row">Command</th><td><code>${e(ev.command)}</code></td></tr>
@@ -170,20 +162,20 @@ export function html(report) {
 ${ev.environment ? `<tr><th scope="row">Environment</th><td>${e(ev.environment)}</td></tr>` : ''}
 ${ev.commit ? `<tr><th scope="row">Commit</th><td><code>${e(ev.commit)}</code></td></tr>` : ''}
 ${ev.github ? `<tr><th scope="row">GitHub repository</th><td><code>${e(ev.github.repository)}</code></td></tr><tr><th scope="row">GitHub commit</th><td><code>${e(ev.github.sha)}</code></td></tr><tr><th scope="row">GitHub run</th><td><code>${e(ev.github.runId)}</code></td></tr><tr><th scope="row">GitHub workflow</th><td><code>${e(ev.github.workflow)}</code></td></tr>` : ''}
-</tbody></table><p>${e(bindingText(ev))}</p>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="PramanaSutra AI QA and release audit report. Decision support, not a certification."><title>PramanaSutra AI QA &amp; Release Audit Report</title><style>${CSS}</style></head><body><a class="skip" href="#content">Skip to content</a><main id="content">
+</tbody></table><p>${e(bindingText(ev, messages))}</p>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="PramanaSutra AI QA and release audit report. Decision support, not a certification."><title>PramanaSutra AI QA &amp; Release Audit Report</title><style>${CSS}</style></head><body><a class="skip" href="#content">Skip to content</a><main id="content">
 <p class="muted">PramanaSutra AI &middot; QA &amp; Release Audit &middot; Markdown, HTML, JSON and SARIF are the same audit</p><h1>${e(report.scannedPath)}</h1><p class="muted">Generated ${e(report.generatedAt)} &middot; schema ${e(report.schemaVersion)} &middot; tool ${e(report.toolVersion || '')}</p>
-${gate ? `<section class="card banner ${e(gate.decision)}" role="status"><p class="muted" style="margin:0">Release decision</p><p style="margin:.35rem 0"><span class="pill ${e(gate.decision)}">${e(gate.decision)}</span></p><p style="margin:.4rem 0 0">${e(GATE_TEXT[gate.decision])}</p><p class="muted" style="margin:.35rem 0 0">Policy: ${e(gate.policy)} &middot; Supplied test evidence: ${e(gate.evidenceState)}</p></section>` : '<p class="card">Release decision: not evaluated. This was a scan without a gate.</p>'}
+${gate ? `<section class="card banner ${e(gate.decision)}" role="status"><p class="muted" style="margin:0">Release decision</p><p style="margin:.35rem 0"><span class="pill ${e(gate.decision)}">${e(gate.decision)}</span></p><p style="margin:.4rem 0 0">${e(messages[`gate.${gate.decision}`])}</p><p class="muted" style="margin:.35rem 0 0">Policy: ${e(gate.policy)} &middot; Supplied test evidence: ${e(gate.evidenceState)}</p></section>` : '<p class="card">Release decision: not evaluated. This was a scan without a gate.</p>'}
 <section class="grid" aria-label="Summary">${stat(report.inventory.fileCount, 'files inspected')}${stat(report.inventory.testFiles.length, 'test files')}${stat(report.inventory.ciWorkflows.length, 'CI workflows')}${stat(report.findings.length, 'findings')}${stat(c.critical + c.high, 'critical + high')}</section>
-<p class="card"><strong>${e(NOT_RUN)}</strong></p>
+<p class="card"><strong>${e(messages.notRun)}</strong></p>
 <h2>Supplied test evidence</h2><div class="card">${evidence}</div>
-<h2>Findings at a glance</h2>${report.findings.length ? `<div class="card" style="overflow-x:auto"><table><thead><tr><th>Severity</th><th>Rule</th><th>Where</th><th>Fix</th></tr></thead><tbody>${glance}</tbody></table></div>` : '<p class="card">No static issues detected. This does <strong>not</strong> mean the project is release-ready; other checks were not run.</p>'}
+<h2>Findings at a glance</h2>${report.findings.length ? `<div class="card" style="overflow-x:auto"><table><thead><tr><th scope="col">Severity</th><th scope="col">Rule</th><th scope="col">Where</th><th scope="col">Fix</th></tr></thead><tbody>${glance}</tbody></table></div>` : '<p class="card">No static issues detected. This does <strong>not</strong> mean the project is release-ready; other checks were not run.</p>'}
 <h2>Findings</h2>${cards || '<p class="card">None.</p>'}
 <h2>Test files seen</h2><div class="card">${fileList(report.inventory.testFiles, 'None. Either there are no tests, or they use a naming convention this scanner does not recognise.')}</div>
 <h2>CI workflows seen</h2><div class="card">${fileList(report.inventory.ciWorkflows, CI_NONE)}</div>
 ${Array.isArray(report.inventory.changedFiles) ? `<h2>Changed files</h2><div class="card"><p>These names came from git diff. They are not a list of tests to run.</p>${fileList(report.inventory.changedFiles, 'git reported no changed files.')}</div>` : ''}
 <h2>Release gate reasons</h2><div class="card"><ul>${reasons}</ul></div>
-<h2>Capabilities</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>Capability</th><th>State</th><th>What that means</th></tr></thead><tbody>${caps}</tbody></table></div>
+<h2>Capabilities</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th scope="col">Capability</th><th scope="col">State</th><th scope="col">What that means</th></tr></thead><tbody>${caps}</tbody></table></div>
 <h2>Limitations</h2><div class="card"><ul>${lims}</ul></div>
 <footer>Created by <a href="https://shahvatsal.com" rel="noopener">Vatsal Shah</a>. Official site: <a href="https://shahvatsal.com" rel="noopener">shahvatsal.com</a>. Generated locally; nothing was sent over the network. Not a compliance certification, a security test, or a release authorization. Open <code>report.md</code> for the same audit in Markdown.</footer></main></body></html>`;
 }

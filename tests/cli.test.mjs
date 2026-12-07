@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { loadEvidence } from '../packages/cli/lib/evidence.mjs';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
 import { escapeHtml, html, markdown, sarif } from '../packages/cli/lib/report.mjs';
+import { text } from '../packages/cli/lib/i18n.mjs';
 import { installSkills, listAgents } from '../packages/cli/lib/installer.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -418,3 +419,36 @@ test('--json without --out does not write a report folder',()=>temp(folder=>{
     JSON.parse(res.stdout);
   } finally { fs.rmSync(cwd,{recursive:true,force:true}); }
 }));
+test('a locale catalog replaces report sentences', () => temp(folder => {
+  put(folder, 'tests/a.test.js', 'test.only("x", () => {});\n');
+  const report = scanProject(folder);
+  report.releaseGate = evaluateGate(report);
+  const file = path.join(root, 'packages', 'cli', 'locales', 'zz.json');
+  fs.writeFileSync(file, JSON.stringify({ 'gate.NO_GO': 'DO_NOT_SHIP' }));
+  try {
+    report.locale = 'zz';
+    assert.match(markdown(report), /DO_NOT_SHIP/);
+    const page = html(report);
+    assert.match(page, /lang="zz"/);
+    assert.match(page, /DO_NOT_SHIP/);
+    assert.match(page, /class="skip"/);
+    assert.match(page, /<main id="content"/);
+    assert.throws(() => text('not a lang'), /--lang/);
+  } finally { fs.rmSync(file, { force: true }); }
+}));
+test('every docs page has a language, a skip link, a main landmark, and named images', () => {
+  const docs = path.join(root, 'docs');
+  const pages = fs.readdirSync(docs).filter((name) => name.endsWith('.html'));
+  assert.ok(pages.length >= 17);
+  for (const name of pages) {
+    const page = fs.readFileSync(path.join(docs, name), 'utf8');
+    assert.match(page, /<html lang="en"/, name);
+    assert.match(page, /class="skip"/, name);
+    assert.match(page, /<main id="content"/, name);
+    for (const img of page.matchAll(/<img\b[^>]*>/g)) assert.match(img[0], /\balt=/, name);
+    for (const button of page.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)) {
+      const named = /aria-label="[^"]+"/.test(button[0]) || />[^<]*\S[^<]*<\/button>/.test(button[0]);
+      assert.equal(named, true, name);
+    }
+  }
+});
