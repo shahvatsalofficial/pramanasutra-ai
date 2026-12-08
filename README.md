@@ -25,7 +25,7 @@ PramanaSutra AI (from *pramana*, "valid proof") is an open-source **QA and relea
 
 > **No extra API key.** Skills use the IDE's own model. The CLI makes no network calls and has no telemetry.
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.5.1. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.5.2. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
 
 ## At a glance
 

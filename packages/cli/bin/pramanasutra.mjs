@@ -17,8 +17,8 @@ Usage:
   pramanasutra version
   pramanasutra doctor [--json]
   pramanasutra agents list [--json]
-  pramanasutra scan --path <dir> [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low] [--lang <code>]
-  pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
+  pramanasutra scan --path <dir> [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low] [--lang <code>]
+  pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
   pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker]
   pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512]
   pramanasutra verify --evidence <file> [--attestation <file>] [--json]
@@ -34,9 +34,9 @@ ingest writes evidence JSON. It does not run tests. attest writes a local sha256
 ask and mcp read a local report. They do not call a model or a CVE feed.
 Every scan and release-check writes report.md, report.html, report.json and report.sarif.json unless you pass --no-report.
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
-Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files. It does not choose tests.
+Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files, plus base...HEAD when --base or GITHUB_BASE_REF is set. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang']);
+const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base']);
 const HASHES = new Set(['sha256', 'sha384', 'sha512']);
 function assign(flags, key, value) {
   if (typeof value !== 'string' || value.length === 0 || value.length > 4096 || /[\0\r\n]/.test(value)) {
@@ -44,6 +44,7 @@ function assign(flags, key, value) {
   }
   if (key === 'hash' && !HASHES.has(value)) throw new Error('--hash must be sha256, sha384, or sha512');
   if (key === 'lang' && !/^[a-z]{2}(?:-[a-z0-9]{2,8})?$/.test(value)) throw new Error('--lang must be a language code such as en or en-us');
+  if (key === 'base' && (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(value) || value.includes('..'))) throw new Error('--base must be a git ref such as main or origin/main');
   flags[key] = value;
 }
 const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed','--quiet']);
@@ -155,7 +156,7 @@ export function main(rawArgs=process.argv.slice(2)) {
         verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8')));
         attestationOk = true;
       }
-      const report=scanProject(flags.path, { changed: !!flags.changed });
+      const report=scanProject(flags.path, { changed: !!flags.changed, base: flags.base || null });
       if (flags.lang) report.locale = flags.lang;
       const evidence=flags.evidence && command!=='scan' ? loadEvidence(flags.evidence) : null;
       report.releaseGate=evaluateGate(report,evidence,loadPolicy(flags.policy),{ attestationOk });

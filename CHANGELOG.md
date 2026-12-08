@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.2 - 2026-12-09
+
+### Fixed
+- A `.pramanasutraignore` line that starts with `!` restores that path. An earlier rule can still hide other tests, and that still blocks ready.
+- `--changed --base <ref>` adds names from `ref...HEAD`. `GITHUB_BASE_REF` is used when `--base` is omitted. The list still does not run tests.
+- `.feature`, `.robot`, `.jmx`, and `postman_collection` JSON count as test files. A Rust file with `#[cfg(test)]` is scanned, so `#[ignore]` inside it is visible. `CMakeLists.txt`, `Makefile`, `mix.exs`, `build.sbt`, `Package.swift`, `Pipfile`, `setup.py`, `deno.json`, and `*.fsproj` count as manifests.
+
+### Changed
+- `npm run quality` fails when `00-start-here.md` disagrees with `package.json`, when `ROADMAP.md` says `v0.1 starter`, or when a placeholder `packages/*` readme does not say planned.
+
+### Not claimed
+- macOS CI is still not scheduled. A protected publish environment with a required reviewer is still off, because that lock would block the only npm publisher.
+- OpenSSF Gold is not earned. Scorecard is not 10. This is not Sigstore.
+
 ## 0.5.1 - 2026-12-08
 
 ### Fixed

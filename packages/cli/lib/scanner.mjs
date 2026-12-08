@@ -7,8 +7,9 @@ import { DEFAULT_POLICY } from './policy.mjs';
 
 const SKIP_ALWAYS = new Set(['.git', 'node_modules', '.venv', 'venv', '.next', '.nuxt', '.turbo', '.cache', '.idea', '.gradle']);
 const SKIP_ROOT = new Set(['dist', 'build', 'target', 'coverage', 'reports', 'pramanasutra-reports', 'vendor', 'bin', 'obj']);
-const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|php|java|kt|swift|dart|cs|vue|svelte|c|cc|cpp|cxx|h|hpp|scala|ex|exs|feature)$/i;
-const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|e2e)(?:\/|$)|(?:\.test\.|\.spec\.|_test\.(?:go|py|rb|dart|exs?)|_spec\.rb$|(?:^|\/)test_[^/]*\.py$|(?:^|\/)(?:test|spec)[^/]*\.(?:c|cc|cpp|cxx|h|hpp)$)/i;
+const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|php|java|kt|swift|dart|cs|vue|svelte|c|cc|cpp|cxx|h|hpp|scala|ex|exs|feature|clj|cljs|hs|lua|r|robot|jmx)$/i;
+const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|e2e)(?:\/|$)|(?:\.test\.|\.spec\.|_test\.(?:go|py|rb|dart|exs?)|_spec\.rb$|(?:^|\/)test_[^/]*\.py$|(?:^|\/)(?:test|spec)[^/]*\.(?:c|cc|cpp|cxx|h|hpp)$|\.feature$|\.robot$|\.jmx$|postman_collection[^/]*\.json$)/i;
+const MANIFEST = /(?:^|\/)(?:package\.json|pyproject\.toml|requirements\.txt|pom\.xml|build\.gradle(?:\.kts)?|Cargo\.toml|go\.mod|Gemfile|composer\.json|pubspec\.yaml|CMakeLists\.txt|Makefile|mix\.exs|build\.sbt|Package\.swift|Pipfile|setup\.py|deno\.json|[^/]+\.sln|[^/]+\.csproj|[^/]+\.fsproj)$/;
 const TEST_NAME = /[a-z0-9](?:Tests?|Spec|IT)\.(?:java|kt|cs|swift|scala|php|dart)$/;
 const FOCUSED = /^\s*(?:(?:await\s+)?(?:(?:test|it|describe)(?:\.[A-Za-z_$]+)*\.only(?:\.[A-Za-z_$]+)*|(?:fit|fdescribe))\s*(?:\(|['"]))/;
 const SKIPPED = /^\s*(?:(?:await\s+)?(?:(?:test|it|describe)(?:\.[A-Za-z_$]+)*\.(?:skip|todo)(?:\.[A-Za-z_$]+)*|(?:xit|xtest|xdescribe))\s*(?:\(|['"]))/;
@@ -36,8 +37,10 @@ function loadIgnore(root) {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
-    if (line.includes('..') || line.startsWith('/') || line.startsWith('\\') || line.includes('\0')) throw new Error(`Unsafe .pramanasutraignore entry: ${line}`);
-    rules.push(line.replace(/\\/g, '/').replace(/^\.\//, ''));
+    const negate = line.startsWith('!');
+    const body = (negate ? line.slice(1) : line).replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!body || body.startsWith('!') || body.includes('..') || body.startsWith('/') || body.startsWith('\\') || line.includes('\0')) throw new Error(`Unsafe .pramanasutraignore entry: ${line}`);
+    rules.push(negate ? `!${body}` : body);
   }
   return rules;
 }
@@ -52,13 +55,30 @@ function ruleToRegExp(rule) {
   }
   return new RegExp(`^(?:${body})(?:/|$)`);
 }
+function ruleMatches(rel, body) {
+  const bare = body.replace(/\/$/, '');
+  if (/[*?]/.test(bare)) return ruleToRegExp(bare).test(rel);
+  if (body.endsWith('/')) return rel === bare || rel.startsWith(`${bare}/`);
+  return rel === body || rel.startsWith(`${body}/`);
+}
 function isIgnored(rel, rules) {
+  let ignored = false;
+  for (const rule of rules) {
+    const negate = rule.startsWith('!');
+    const body = negate ? rule.slice(1) : rule;
+    if (ruleMatches(rel, body)) ignored = !negate;
+  }
+  return ignored;
+}
+function negationMightEnter(rel, rules) {
   return rules.some((rule) => {
-    if (/[*?]/.test(rule)) return ruleToRegExp(rule.replace(/\/$/, '')).test(rel);
-    return rule.endsWith('/') ? (rel === rule.slice(0, -1) || rel.startsWith(rule)) : (rel === rule || rel.startsWith(rule + '/'));
+    if (!rule.startsWith('!')) return false;
+    const body = rule.slice(1).replace(/\/$/, '');
+    return body === rel || body.startsWith(`${rel}/`) || /[*?]/.test(body);
   });
 }
 function ruleHidesTests(rule) {
+  if (rule.startsWith('!')) return false;
   const bare = rule.replace(/\/$/, '');
   return /[*?]/.test(rule) || isTestFile(bare) || /(?:^|\/)(?:tests?|__tests__|specs?|e2e)$/i.test(bare);
 }
@@ -71,12 +91,16 @@ function gitZ(cwd, args) {
   if (res.status !== 0) return null;
   return res.stdout.toString('utf8').split('\0').map((line) => line.trim()).filter(Boolean);
 }
-function readChanged(root) {
+function safeBase(ref) {
+  return typeof ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(ref) && !ref.includes('..') ? ref : null;
+}
+function readChanged(root, baseRef) {
   const unavailable = { files: null, note: 'git diff was not available for this directory, so no changed-file list was collected.' };
   const top = spawnSync('git', ['-C', root, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
   if (top.status !== 0) return unavailable;
-  const toplevel = top.stdout.trim();
-  const prefix = path.relative(toplevel, root).split(path.sep).join('/');
+  const canonical = (p) => { try { return fs.realpathSync.native(p); } catch { return fs.realpathSync(p); } };
+  const toplevel = canonical(top.stdout.trim());
+  const prefix = path.relative(toplevel, canonical(root)).split(path.sep).join('/');
   const diff = gitZ(toplevel, ['diff', '-z', '--name-only', 'HEAD']);
   if (!diff) return unavailable;
   const names = [
@@ -84,8 +108,17 @@ function readChanged(root) {
     ...(gitZ(toplevel, ['diff', '-z', '--name-only', '--cached']) || []),
     ...(gitZ(toplevel, ['ls-files', '-z', '--others', '--exclude-standard']) || [])
   ];
+  const base = safeBase(baseRef);
+  let baseNote = '';
+  if (base) {
+    const triple = gitZ(toplevel, ['diff', '-z', '--name-only', `${base}...HEAD`]);
+    if (triple) {
+      names.push(...triple);
+      baseNote = ` Includes names from ${base}...HEAD.`;
+    } else baseNote = ` Diff against ${base}...HEAD was not available.`;
+  }
   const files = [...new Set(names.map((name) => name.split(path.sep).join('/')).filter((name) => !prefix || name === prefix || name.startsWith(`${prefix}/`)).map((name) => (prefix ? name.slice(prefix.length).replace(/^\//, '') : name)))].sort();
-  return { files, note: 'Changed-file list is names from git diff, including untracked files. It is not a selection of tests to run.' };
+  return { files, note: `Changed-file list is names from git diff, including untracked files.${baseNote} It is not a selection of tests to run.` };
 }
 
 export function scanProject(target, options = {}) {
@@ -111,7 +144,10 @@ export function scanProject(target, options = {}) {
     for (const child of children) {
       const full = path.join(absolute, child.name);
       const rel = path.relative(targetPath, full).split(path.sep).join('/');
-      if (isIgnored(rel, ignore)) { ignoredPaths++; continue; }
+      if (isIgnored(rel, ignore)) {
+        ignoredPaths++;
+        if (!(child.isDirectory() && negationMightEnter(rel, ignore))) continue;
+      }
       if (child.isSymbolicLink()) { skippedSymlinks++; continue; }
       if (child.isDirectory()) {
         const skip = SKIP_ALWAYS.has(child.name) || (depth === 0 && SKIP_ROOT.has(child.name));
@@ -126,8 +162,15 @@ export function scanProject(target, options = {}) {
   if (skippedSymlinks) limitations.push(`Skipped ${skippedSymlinks} symbolic link(s); they were not followed.`);
   if (truncated) limitations.push('File/depth limit reached; scan is incomplete.');
   const testFiles = entries.filter(isTestFile);
+  for (const rel of entries) {
+    if (!rel.endsWith('.rs') || isTestFile(rel)) continue;
+    try {
+      const buf = readRegular(path.join(targetPath, ...rel.split('/')), MAX_SOURCE_SIZE);
+      if (!buf.includes(0) && /^\s*#\[cfg\(test\)\]/m.test(buf.toString('utf8'))) testFiles.push(rel);
+    } catch { /* unreadable or oversized rust files stay out of the test list */ }
+  }
   const findings = [];
-  const manifests = entries.filter(p => /(?:^|\/)(?:package\.json|pyproject\.toml|requirements\.txt|pom\.xml|build\.gradle(?:\.kts)?|Cargo\.toml|go\.mod|Gemfile|composer\.json|pubspec\.yaml|[^/]+\.sln|[^/]+\.csproj)$/.test(p));
+  const manifests = entries.filter(p => MANIFEST.test(p));
   const workflows = entries.filter(p => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(p) || /(?:^|\/)(?:\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.circleci\/config\.yml|\.buildkite\/pipeline\.yml|\.drone\.yml|woodpecker\.ya?ml)$/.test(p));
   for (const rel of testFiles) {
     if (!SOURCE_EXT.test(rel)) continue;
@@ -153,7 +196,7 @@ export function scanProject(target, options = {}) {
   }
   let changedFiles = null;
   if (options.changed) {
-    const changed = readChanged(targetPath);
+    const changed = readChanged(targetPath, options.base || process.env.GITHUB_BASE_REF);
     changedFiles = changed.files;
     limitations.push(changed.note);
   }
