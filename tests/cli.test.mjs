@@ -370,6 +370,18 @@ test('a glob ignore is applied',()=>temp(folder=>{
   assert.equal(report.inventory.testFiles.length,0);
   assert.ok(report.findings.some(item=>item.ruleId==='IGNORED_TESTS'));
 }));
+test('a later negation restores one ignored test file',()=>temp(folder=>{
+  cleanProject(folder);
+  put(folder,'tests/hidden.test.js','test.only("x", () => {});\n');
+  put(folder,'tests/keep.test.js','test("ok", () => {});\n');
+  put(folder,'.pramanasutraignore','tests/\n!tests/keep.test.js\n');
+  const report=scanProject(folder);
+  assert.ok(report.inventory.testFiles.some(item=>item.endsWith('keep.test.js')));
+  assert.equal(report.inventory.testFiles.some(item=>item.endsWith('hidden.test.js')),false);
+  assert.ok(report.findings.some(item=>item.ruleId==='IGNORED_TESTS'));
+  put(folder,'.pramanasutraignore','!../secret\n');
+  assert.throws(()=>scanProject(folder),/Unsafe/);
+}));
 test('tests under src/reports are scanned',()=>temp(folder=>{
   put(folder,'src/reports/__tests__/a.test.js','test.only("x", () => {});\n');
   put(folder,'LICENSE','MIT\n');
@@ -387,6 +399,31 @@ test('future, stale and other-commit evidence cannot be READY',()=>temp(folder=>
   assert.equal(run(['release-check','--path',folder,'--evidence',path.join(folder,'ev.json'),'--no-report']).status,3);
   const other=classifyEvidence(JSON.parse(evidenceDoc({commit:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'})),{head:'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',now:Date.parse('2026-11-02T00:00:00.000Z'),testFiles:1});
   assert.equal(other.state,'inconclusive');
+}));
+test('feature files, a Makefile, and inline Rust tests are visible',()=>temp(folder=>{
+  put(folder,'tests/login.feature','Feature: login\n');
+  put(folder,'Makefile','all:\n');
+  put(folder,'src/lib.rs','#[cfg(test)]\nmod tests {\n#[ignore]\nfn hidden() {}\n}\n');
+  const report=scanProject(folder);
+  assert.ok(report.inventory.testFiles.some(item=>item.endsWith('.feature')));
+  assert.ok(report.inventory.manifests.some(item=>item.endsWith('Makefile')));
+  assert.ok(report.findings.some(item=>item.ruleId==='SKIPPED_TEST' && item.evidence.path.endsWith('lib.rs')));
+}));
+test('--changed --base lists a file committed on this branch',()=>temp(folder=>{
+  const git=(args)=>spawnSync('git',args,{cwd:folder,encoding:'utf8'});
+  assert.equal(git(['init','-b','main']).status,0,git(['init','-b','main']).stderr);
+  git(['config','user.email','test@example.com']);
+  git(['config','user.name','test']);
+  put(folder,'README.md','a\n');
+  git(['add','README.md']);
+  assert.equal(git(['commit','-m','base']).status,0);
+  assert.equal(git(['checkout','-b','topic']).status,0);
+  put(folder,'topic.txt','b\n');
+  git(['add','topic.txt']);
+  assert.equal(git(['commit','-m','topic']).status,0);
+  const report=scanProject(folder,{changed:true,base:'main'});
+  assert.ok(report.inventory.changedFiles.includes('topic.txt'));
+  assert.match(report.limitations.join('\n'),/main\.\.\.HEAD/);
 }));
 test('C# skip, Rust ignore and RSpec focus are visible',()=>temp(folder=>{
   put(folder,'tests/ATests.cs','[Fact(Skip = "later")]\npublic void A() {}\n');

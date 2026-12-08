@@ -13,6 +13,11 @@ const pkg = JSON.parse(read('package.json'));
 for (const key of ['dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies']) {
   if (Object.keys(pkg[key] ?? {}).length) problems.push(`package.json: ${key} must stay empty`);
 }
+if (!read('documents/pramanasutra/00-start-here.md').includes(`Version ${pkg.version}`)) problems.push('00-start-here.md version does not match package.json');
+if (read('ROADMAP.md').includes('v0.1 starter')) problems.push('ROADMAP.md still says v0.1 starter');
+for (const f of files) {
+  if (/^packages\/(?!cli\/)[^/]+\/README\.md$/.test(f) && !/planned/i.test(read(f))) problems.push(`${f}: placeholder package must say it is planned`);
+}
 
 for (const f of files) {
   if (/\.(mjs|js|css|md|yml|json|svg)$/.test(f) && !f.startsWith('fixtures/') && /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(read(f))) {
