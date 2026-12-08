@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { loadEvidence } from '../packages/cli/lib/evidence.mjs';
+import { loadEvidence, classifyEvidence } from '../packages/cli/lib/evidence.mjs';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
 import { escapeHtml, html, markdown, sarif } from '../packages/cli/lib/report.mjs';
 import { text } from '../packages/cli/lib/i18n.mjs';
@@ -341,6 +341,18 @@ test('focused forms from Playwright, Jest and Vitest block the gate',()=>temp(fo
   assert.equal(report.findings.filter(item=>item.ruleId==='FOCUSED_TEST').length,3);
   assert.equal(evaluateGate(report).decision,'NO_GO');
 }));
+test('skip forms from Playwright and Jest are visible',()=>temp(folder=>{
+  put(folder,'tests/a.test.js','test.describe.skip("x", () => {});\nit.skip.each([1])("y", () => {});\n');
+  const report=scanProject(folder);
+  assert.equal(report.findings.filter(item=>item.ruleId==='SKIPPED_TEST').length,2);
+}));
+test('passed count below the test-file count cannot be READY',()=>temp(folder=>{
+  cleanProject(folder);
+  put(folder,'tests/b.test.js','test("b", () => {});\n');
+  put(folder,'tests/c.test.js','test("c", () => {});\n');
+  put(folder,'ev.json',evidenceDoc({passed:1}));
+  assert.equal(run(['release-check','--path',folder,'--evidence',path.join(folder,'ev.json'),'--no-report']).status,3);
+}));
 test('an ignore rule that hides a test folder cannot be READY',()=>temp(folder=>{
   cleanProject(folder);
   put(folder,'tests/hidden.test.js','test.only("x", () => {});\n');
@@ -373,6 +385,8 @@ test('future, stale and other-commit evidence cannot be READY',()=>temp(folder=>
   assert.equal(run(['release-check','--path',folder,'--evidence',path.join(folder,'ev.json'),'--no-report']).status,3);
   put(folder,'ev.json',stale);
   assert.equal(run(['release-check','--path',folder,'--evidence',path.join(folder,'ev.json'),'--no-report']).status,3);
+  const other=classifyEvidence(JSON.parse(evidenceDoc({commit:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'})),{head:'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',now:Date.parse('2026-11-02T00:00:00.000Z'),testFiles:1});
+  assert.equal(other.state,'inconclusive');
 }));
 test('C# skip, Rust ignore and RSpec focus are visible',()=>temp(folder=>{
   put(folder,'tests/ATests.cs','[Fact(Skip = "later")]\npublic void A() {}\n');
@@ -399,7 +413,10 @@ test('SARIF repo findings do not use uri dot and carry a fingerprint',()=>temp(f
   const repo=body.runs[0].results.find(item=>item.ruleId==='NO_TESTS');
   assert.notEqual(repo.locations[0].physicalLocation.artifactLocation.uri,'.');
   assert.ok(repo.partialFingerprints.primaryLocationLineHash);
-  assert.ok(body.runs[0].tool.driver.rules.some(rule=>rule.help && rule.help.text));
+  const rule=body.runs[0].tool.driver.rules.find(item=>item.id==='NO_TESTS');
+  assert.ok(rule.help && rule.help.text);
+  assert.match(rule.helpUri,/07-rule-catalog\.html$/);
+  assert.match(rule.defaultConfiguration.level,/^(error|warning|note)$/);
 }));
 test('--path= equals form and unknown command suggestion',()=>temp(folder=>{
   cleanProject(folder);

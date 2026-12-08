@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.1 - 2026-12-08
+
+### Fixed
+- `test.describe.skip` and `it.skip.each` are skipped-test findings.
+- Evidence whose passed count is lower than the number of detected test files stays inconclusive. It cannot reach ready.
+- SARIF rules include `helpUri` and `defaultConfiguration.level`. Repository findings still do not use uri `.`.
+
+### Changed
+- `publish.yml` runs `npm run gate` after `npm test` and before `npm publish`. A GitHub Release still needs the npm trusted publisher. Until that is connected, publish from the maintainer account and do not open the GitHub Release.
+- Handbook status no longer says the product is only 0.3.7.
+
+### Not claimed
+- OpenSSF Gold is not earned. Silver is not earned while one account is the only npm publisher.
+- Scorecard is not 10. No macOS job was added. `!` negation in `.pramanasutraignore` is not implemented. `--changed` still does not diff `main...HEAD`.
+
 ## 0.5.0 - 2026-12-07
 
 ### Added

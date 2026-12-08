@@ -11,7 +11,7 @@ const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|php|java|kt|swift|dart|cs|vue|
 const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|e2e)(?:\/|$)|(?:\.test\.|\.spec\.|_test\.(?:go|py|rb|dart|exs?)|_spec\.rb$|(?:^|\/)test_[^/]*\.py$|(?:^|\/)(?:test|spec)[^/]*\.(?:c|cc|cpp|cxx|h|hpp)$)/i;
 const TEST_NAME = /[a-z0-9](?:Tests?|Spec|IT)\.(?:java|kt|cs|swift|scala|php|dart)$/;
 const FOCUSED = /^\s*(?:(?:await\s+)?(?:(?:test|it|describe)(?:\.[A-Za-z_$]+)*\.only(?:\.[A-Za-z_$]+)*|(?:fit|fdescribe))\s*(?:\(|['"]))/;
-const SKIPPED = /^\s*(?:(?:await\s+)?(?:describe|test|it)\.(?:skip|todo)\s*\(|(?:xit|xtest|xdescribe)\s*(?:\(|['"]))/;
+const SKIPPED = /^\s*(?:(?:await\s+)?(?:(?:test|it|describe)(?:\.[A-Za-z_$]+)*\.(?:skip|todo)(?:\.[A-Za-z_$]+)*|(?:xit|xtest|xdescribe))\s*(?:\(|['"]))/;
 const SKIPPED_ALT = /^\s*(?:@pytest\.mark\.(?:skip|xfail)|@unittest\.skip\w*|@Ignore\b|@Disabled\b|(?:\w+\.)?t\.Skip(?:Now)?\s*\(|pytest\.(?:skip|xfail)\s*\(|self\.skipTest\s*\(|raise\s+unittest\.SkipTest\b|\[(?:Fact|Theory)\(Skip\s*=|\[Ignore(?:Attribute)?\b|#\[ignore(?:\s*=|\])|DISABLED_[A-Z0-9_]+\s*\(|@tag\s+:skip\b)/;
 const MAX_DEPTH = 22;
 const MAX_FILES = 20000;
@@ -234,7 +234,7 @@ export function evaluateGate(report, evidence = null, policy = DEFAULT_POLICY, c
   const blocking = report.findings.filter(f =>
     ['critical', 'high'].includes(f.severity) ? (f.ruleId !== 'FOCUSED_TEST' || policy.blockOnFocusedTests)
       : (f.ruleId === 'SKIPPED_TEST' && policy.blockOnSkippedTests));
-  const ev = classifyEvidence(evidence, { head: report.inventory?.head || null, now: context.now });
+  const ev = classifyEvidence(evidence, { head: report.inventory?.head || null, now: context.now, testFiles: report.inventory?.testFiles?.length || 0 });
   const reasons = [];
   let decision;
   if (blocking.length) {

@@ -195,7 +195,9 @@ export function sarif(report) {
             id: finding.ruleId,
             shortDescription: { text: finding.title },
             fullDescription: { text: finding.description },
-            help: { text: finding.recommendation }
+            help: { text: finding.recommendation },
+            helpUri: 'https://github.com/shahvatsalofficial/pramanasutra-ai/blob/main/docs/07-rule-catalog.html',
+            defaultConfiguration: { level: level(finding.severity) }
           }))
         }
       },

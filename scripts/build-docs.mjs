@@ -160,7 +160,7 @@ const docs = files.map((f) => {
 });
 const byFile = Object.fromEntries(docs.map((d) => [d.file, d]));
 const searchIndex = docs.map((d) => ({ t: d.title, u: d.out, x: d.text.slice(0, 5000) }));
-searchIndex.unshift({ t: 'PramanaSutra AI home', u: 'index.html', x: 'Offline QA and release check. Four report files. Evidence binding none unbound ci-environment. Five static rules. Skills are instructions. scan and release-check share exit codes.' });
+searchIndex.unshift({ t: 'PramanaSutra AI home', u: 'index.html', x: 'Offline QA and release check. Four report files. Evidence binding none unbound ci-environment. Six catalog rules plus text patterns, not a CVE feed. Skills are instructions. scan and release-check share exit codes.' });
 
 const I = (d) => `<svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
