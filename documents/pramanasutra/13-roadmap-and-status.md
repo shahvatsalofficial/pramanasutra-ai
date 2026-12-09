@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.5.3. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.5.4. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.5.4
+
+`ingest` also reads NUnit XML, xUnit XML, RSpec JSON, PIT `mutations.xml`, and cargo-mutants `outcomes.json`. A surviving PIT mutant, an uncovered PIT mutant, or a missed cargo-mutants mutant is a failing count and the gate is `NO_GO`. That is a killed-versus-missed count, not a mutation-score threshold. Still no lcov, Cobertura, JaCoCo, fuzzer, Sigstore, or study on real repositories. Schema stays `1.0.0`.
 
 ## Implemented in 0.5.3
 
