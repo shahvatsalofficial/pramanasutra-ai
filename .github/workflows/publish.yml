@@ -18,10 +18,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version: 24.24.0
           registry-url: https://registry.npmjs.org
           # A release must not restore a cache another run could have written.
           package-manager-cache: false
+      # 24.24.0 ships npm 11.21.3. Node 22 ships npm 10, which signs provenance and then the registry returns 404.
       - run: npm test
       - run: npm run gate
       - run: npm publish --provenance
