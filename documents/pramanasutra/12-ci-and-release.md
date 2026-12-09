@@ -10,7 +10,7 @@
 | File | What it gates | Badge |
 |---|---|---|
 | `.github/workflows/ci.yml` | Ubuntu and Windows, Node 20, 22 and 24. Unit tests, `doctor`, then `scripts/ci-gate.mjs`. Does not publish | The CI badge on the README |
-| `.github/workflows/publish.yml` | On a GitHub Release: Node 24, npm 11.21.3, then `npm test`, `npm run gate`, and `npm publish --provenance` for the unscoped package `pramanasutra`. npm 10 (the Node 22 default) signs provenance and then the registry returns 404 | None. It is not a required check |
+| `.github/workflows/publish.yml` | On a GitHub Release: Node 24.24.0 (npm 11.21.3), then `npm test`, `npm run gate`, and `npm publish --provenance` for the unscoped package `pramanasutra`. npm 10 (the Node 22 default) signs provenance and then the registry returns 404 | None. It is not a required check |
 | `.github/workflows/codeql.yml` | CodeQL `javascript-typescript` and `actions`, security-extended queries | CodeQL badge |
 | `.github/workflows/quality.yml` | `npm run quality`, coverage floor (lines 90, branches 70, functions 85), generated diagrams and site match their sources, `npm pack --dry-run` | None |
 | `.github/workflows/security.yml` | Dependency review on pull requests, gitleaks over history, zizmor over the workflows | None |
