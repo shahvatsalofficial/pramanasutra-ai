@@ -97,6 +97,11 @@ These are not the six test-file rules above. They read text. They do not call a 
 | `FLOATING_BASE` | high | `FROM image:latest` in a Dockerfile |
 | `DB_CREDENTIAL` | high | A postgres, mysql or mongodb URL with a password. The value is not copied |
 | `PACKAGE_NO_TESTS` | medium | A `packages/*` workspace package with no detected test file. This keeps the gate at `REVIEW_REQUIRED` |
+| `WEAK_ASSERTION` | high | A constant compared with itself. An assertion of a real value does not match |
+| `HIDES_FAILURE` | high | A line that forces success, continues after an error, or allows a run with no tests |
+| `QUARANTINE_EXPIRED` | high | `.pramanasutra/quarantine.json` lists a test whose expiry is in the past |
+| `FLAKY_TEST` | high | The same test name is `pass` in one `.pramanasutra/history` file and `fail` in another. No service is contacted |
+| `CHANGED_WITHOUT_TEST` | high | `--changed` lists a source file and no test file uses the same stem |
 
 A clean fixture pins `actions/checkout` to a commit so `UNPINNED_ACTION` does not fire there. The unpinned case is locked in `tests/release-pack.test.mjs`.
 

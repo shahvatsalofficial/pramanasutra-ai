@@ -201,6 +201,8 @@ export function scanProject(target, options = {}) {
     limitations.push(changed.note);
   }
   scanIntel(targetPath, entries, findings, limitations);
+  const baselinePassed = readLocalStore(targetPath, findings);
+  flagChangedWithoutTest(changedFiles, entries, findings);
   if (!testFiles.length) findings.push(finding('NO_TESTS','medium','medium','No tests discovered','No test files matched the starter\'s supported path conventions.',{path:'.',line:null},'Confirm test framework location; add and execute relevant tests.'));
   if (!workflows.length) findings.push(finding('NO_CI','medium','medium','No recognized CI workflow discovered','No recognized CI configuration was found in the files scanned.',{path:'.',line:null},'Verify your CI configuration and enforce required test gates.'));
   const license = entries.some(p => /^(?:LICENSE|LICENSE\.md|LICENSE\.txt|COPYING)$/i.test(p));
@@ -208,7 +210,7 @@ export function scanProject(target, options = {}) {
   const output = {
     schemaVersion: '1.0.0', product: 'PramanaSutra AI', toolVersion: toolVersion(), generatedAt: new Date().toISOString(), scannedPath: path.basename(targetPath) || ".",
     capabilities: { staticAudit:'executed', testExecution:'not-run', browser:'not-supported', securityScan:'pattern-only', performanceTest:'not-run', aiInference:'not-run' },
-    inventory: { fileCount:entries.length, testFiles, manifests, ciWorkflows:workflows, changedFiles, head: gitHead(targetPath), skippedSymlinks, oversizedFiles, binaryFiles, ignoredPaths, partial:truncated || oversizedFiles > 0 || binaryFiles > 0 || ignore.some(ruleHidesTests) || limitations.some(x=>x.startsWith('Unreadable')) },
+    inventory: { fileCount:entries.length, testFiles, manifests, ciWorkflows:workflows, changedFiles, baselinePassed, head: gitHead(targetPath), skippedSymlinks, oversizedFiles, binaryFiles, ignoredPaths, partial:truncated || oversizedFiles > 0 || binaryFiles > 0 || ignore.some(ruleHidesTests) || limitations.some(x=>x.startsWith('Unreadable')) },
     findings, limitations,
     releaseGate: null
   };
@@ -218,6 +220,75 @@ export function scanProject(target, options = {}) {
 const SECRET = /(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk_live_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9-]{10,})/;
 const HIDDEN = /[\u200b\u200c\u200d\u202a-\u202e\u2066-\u2069]/;
 const TEXT = /\.(?:mjs|js|cjs|ts|tsx|py|rb|go|java|cs|yml|yaml|json|md|toml|xml|env|txt|tf|sql)$/i;
+
+function readJsonLimited(root, rel) {
+  try {
+    return JSON.parse(readRegular(path.join(root, ...rel.split('/')), 100_000, 'not a regular file', 'too large').toString('utf8'));
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+    throw e;
+  }
+}
+
+function readLocalStore(targetPath, findings) {
+  let baselinePassed = null;
+  const baseline = readJsonLimited(targetPath, '.pramanasutra/baseline.json');
+  if (baseline) {
+    if (!Number.isInteger(baseline.passed) || baseline.passed < 0 || baseline.passed > 1_000_000) throw new Error('baseline.json passed must be an integer from 0 to 1000000');
+    baselinePassed = baseline.passed;
+  }
+  const quarantine = readJsonLimited(targetPath, '.pramanasutra/quarantine.json');
+  if (quarantine) {
+    const tests = Array.isArray(quarantine.tests) ? quarantine.tests.slice(0, 500) : [];
+    const now = Date.now();
+    for (const item of tests) {
+      if (!item || typeof item.id !== 'string' || item.id.length < 1 || item.id.length > 200 || item.id.includes('\0')) throw new Error('quarantine.json test id is invalid');
+      const expires = Date.parse(item.expires);
+      if (Number.isNaN(expires)) throw new Error('quarantine.json expires is not a date');
+      if (expires < now) findings.push(finding('QUARANTINE_EXPIRED', 'high', 'high', 'Quarantine expired', 'A listed test is still quarantined and its expiry is in the past. The test id is not copied here.', { path: '.pramanasutra/quarantine.json', line: null }, 'Fix the test and remove the quarantine entry, or set a new expiry.'));
+    }
+  }
+  const historyDir = path.join(targetPath, '.pramanasutra', 'history');
+  let names = [];
+  try {
+    names = fs.readdirSync(historyDir, { withFileTypes: true }).filter((entry) => entry.isFile() && /^[A-Za-z0-9._-]{1,64}\.json$/.test(entry.name)).map((entry) => entry.name).sort().slice(0, 20);
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
+  const seen = new Map();
+  for (const name of names) {
+    const data = readJsonLimited(targetPath, `.pramanasutra/history/${name}`);
+    const tests = data && Array.isArray(data.tests) ? data.tests.slice(0, 500) : [];
+    for (const item of tests) {
+      if (!item || typeof item.name !== 'string' || item.name.length < 1 || item.name.length > 200) continue;
+      if (item.status !== 'pass' && item.status !== 'fail') continue;
+      const set = seen.get(item.name) || new Set();
+      set.add(item.status);
+      seen.set(item.name, set);
+    }
+  }
+  let flakes = 0;
+  for (const [name, set] of seen) {
+    if (flakes >= 50) break;
+    if (set.has('pass') && set.has('fail')) {
+      flakes += 1;
+      findings.push(finding('FLAKY_TEST', 'high', 'high', 'Test both passed and failed in local history', 'One test name is pass in one history file and fail in another. The name is not copied here. No analytics service was contacted.', { path: '.pramanasutra/history', line: null }, 'Reproduce the flip locally. This is a file comparison, not a hosted flake score.'));
+    }
+  }
+  return baselinePassed;
+}
+
+function flagChangedWithoutTest(changedFiles, entries, findings) {
+  if (!Array.isArray(changedFiles)) return;
+  const source = /\.(?:[cm]?[jt]sx?|py|go)$/i;
+  for (const rel of changedFiles) {
+    if (!source.test(rel) || isTestFile(rel)) continue;
+    const base = rel.split('/').pop().replace(/\.[^.]+$/, '');
+    if (base.length < 1 || base.length > 80) continue;
+    const related = entries.some((item) => item.endsWith(`/${base}.test.js`) || item.endsWith(`/${base}.spec.js`) || item.endsWith(`/${base}.test.ts`) || item.endsWith(`/${base}_test.py`) || item === `${base}.test.js` || item === `test_${base}.py`);
+    if (!related) findings.push(finding('CHANGED_WITHOUT_TEST', 'high', 'high', 'Changed source has no matching test name', 'A changed source file has no test file that uses the same stem. The match is a file name, not a call graph.', { path: rel, line: null }, 'Add a test named after this file, or review the change without treating this scan as proof of coverage.'));
+  }
+}
 
 function scanIntel(targetPath, entries, findings, limitations) {
   limitations.push('Secret, workflow pin, hidden-character and Node engine checks are text patterns. No CVE database, cloud API, database or browser was contacted.');
@@ -233,6 +304,8 @@ function scanIntel(targetPath, entries, findings, limitations) {
     const workflow = /^\.github\/workflows\/[^/]+\.ya?ml$/.test(rel);
     lines.forEach((line, index) => {
       if (SECRET.test(line)) findings.push(finding('SECRET_PATTERN', 'high', 'high', 'Credential-shaped string', 'A line matches a known token prefix. The value is not copied into this finding.', { path: rel, line: index + 1 }, 'Remove the token from the file and rotate it if it was real. This match is a pattern, not a proof of a live secret.'));
+      if (/expect\(\s*true\s*\)\.toBe\(\s*true\s*\)/.test(line) || /\bassert\s+True\b/.test(line) || /assert(?:\.strictEqual|\.equal|\.deepEqual)\(\s*([A-Za-z_$][\w$]*)\s*,\s*\1\s*\)/.test(line)) findings.push(finding('WEAK_ASSERTION', 'high', 'high', 'Assertion that cannot fail', 'The assertion compares a constant to itself or asserts true. A real result is not checked.', { path: rel, line: index + 1 }, 'Assert the value the test is meant to prove.'));
+      if (/\|\|\s*true\b/.test(line) || /continue-on-error:\s*true\b/.test(line) || line.includes('--passWith' + 'NoTests')) findings.push(finding('HIDES_FAILURE', 'high', 'high', 'Command can hide a test failure', 'A script or workflow forces success, continues after an error, or allows a run with no tests.', { path: rel, line: index + 1 }, 'Remove the success override so a failing test fails the job.'));
       if (/(?:postgres|mysql|mongodb):\/\/[^:\s]+:[^@\s]+@/.test(line)) findings.push(finding('DB_CREDENTIAL', 'high', 'high', 'Database URL with a password', 'A connection string includes a password. The value is not copied into this finding.', { path: rel, line: index + 1 }, 'Remove the password from the file. Use a secret store. This is a pattern match, not a live database check.'));
       if (/\.tf$/.test(rel) && /0\.0\.0\.0\/0/.test(line)) findings.push(finding('PUBLIC_NETWORK', 'high', 'high', 'Network open to the world', 'A Terraform file contains 0.0.0.0/0. No cloud account was queried.', { path: rel, line: index + 1 }, 'Restrict the range. This is a text match, not a cloud scan.'));
       if (/(^|\/)Dockerfile$/.test(rel) && /^\s*FROM\s+\S+:latest\b/.test(line)) findings.push(finding('FLOATING_BASE', 'high', 'high', 'Container base uses latest', 'FROM :latest can change without a commit. No registry was contacted.', { path: rel, line: index + 1 }, 'Pin the base image by digest or an exact version.'));
@@ -277,7 +350,7 @@ export function evaluateGate(report, evidence = null, policy = DEFAULT_POLICY, c
   const blocking = report.findings.filter(f =>
     ['critical', 'high'].includes(f.severity) ? (f.ruleId !== 'FOCUSED_TEST' || policy.blockOnFocusedTests)
       : (f.ruleId === 'SKIPPED_TEST' && policy.blockOnSkippedTests));
-  const ev = classifyEvidence(evidence, { head: report.inventory?.head || null, now: context.now, testFiles: report.inventory?.testFiles?.length || 0 });
+  const ev = classifyEvidence(evidence, { head: report.inventory?.head || null, now: context.now, testFiles: report.inventory?.testFiles?.length || 0, baselinePassed: report.inventory?.baselinePassed ?? null, blockOnTestCountDrop: policy.blockOnTestCountDrop === true });
   const reasons = [];
   let decision;
   if (blocking.length) {

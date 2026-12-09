@@ -6,6 +6,7 @@
   "allowAutomatedDeployment": false,
   "manualApprovalsRequired": true,
   "blockOnSkippedTests": true,
+  "blockOnTestCountDrop": true,
   "requireCi": true,
   "requireLicense": true,
   "requireTests": true

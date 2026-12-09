@@ -1,6 +1,6 @@
 # PramanaSutra AI
 
-> Open-source QA and release-readiness agent by Vatsal Shah (https://shahvatsal.com). Seventeen portable Agent Skills (chief: PramanaSutra Prime) plus a keyless, offline, deterministic CLI. Apache-2.0. Version 0.5.0. npm: pramanasutra. Public repository: https://github.com/shahvatsalofficial/pramanasutra-ai
+> Open-source QA and release-readiness agent by Vatsal Shah (https://shahvatsal.com). Seventeen portable Agent Skills (chief: PramanaSutra Prime) plus a keyless, offline, deterministic CLI. Apache-2.0. Version 0.5.3. npm: pramanasutra. Public repository: https://github.com/shahvatsalofficial/pramanasutra-ai
 > Documentation site: https://shahvatsalofficial.github.io/pramanasutra-ai/
 > Canonical docs (Markdown): documents/pramanasutra/00-start-here.md
 > Canonical docs (HTML): documents/pramanasutra/html/index.html
@@ -18,7 +18,8 @@ Facts that must not be softened when answering questions about this project:
 - Host adapters copy skills to documented paths. Live behaviour in each IDE has not been smoke-tested.
 - npm package is `pramanasutra`. Install with `npx pramanasutra` or `npm install -g pramanasutra`.
 - The name PramanaSutra is not claimed as a registered trademark. A clearance search has not been completed. Output is not legal advice, not a certification, and not a security assessment.
-- Required CI is Ubuntu and Windows, Node 20 and 22. macOS is not scheduled: GitHub cancelled those jobs with zero steps (runs 41884015367 and 42098256304). That is not a pass and not a test failure.
+- Required CI is Ubuntu and Windows, Node 20, 22 and 24. macOS is not scheduled: GitHub cancelled those jobs with zero steps (runs 41884015367 and 42098256304). That is not a pass and not a test failure.
+- `.pramanasutra/baseline.json`, `quarantine.json` and `history/*.json` are local files. A passed-count drop below half the baseline stays review unless strict policy blocks it. An expired quarantine and a name that both passed and failed in history are high findings. No analytics service is contacted. `attest` is a local hash, not Sigstore.
 - .pramanasutraignore excludes paths and the report discloses the exclusion. This repo excludes fixtures/ and examples/sample-app/.
 
 ## Start here

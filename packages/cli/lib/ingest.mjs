@@ -95,6 +95,32 @@ function stryker(data) {
   return finish(killed, survived, 0, 'stryker');
 }
 
+function boundedCount(value, label) {
+  if (!Number.isInteger(value) || value < 0 || value > 1_000_000) throw new Error(`${label} report has a count that is not a safe non-negative integer`);
+  return value;
+}
+
+function playwright(data) {
+  const stats = data.stats || {};
+  return finish(boundedCount(stats.expected || 0, 'playwright'), boundedCount(stats.unexpected || 0, 'playwright'), boundedCount(stats.skipped || 0, 'playwright'), 'playwright');
+}
+
+function cypress(data) {
+  const stats = data.stats || {};
+  return finish(boundedCount(stats.passes || 0, 'cypress'), boundedCount(stats.failures || 0, 'cypress'), boundedCount(stats.pending || 0, 'cypress'), 'cypress');
+}
+
+function k6(data) {
+  const metrics = data.metrics || {};
+  let failed = 0;
+  for (const metric of Object.values(metrics)) {
+    const thresholds = metric && metric.thresholds;
+    if (!thresholds || typeof thresholds !== 'object') continue;
+    if (Object.values(thresholds).some((item) => item === false)) failed += 1;
+  }
+  return finish(failed ? 0 : 1, failed, 0, 'k6');
+}
+
 export function detectFormat(text) {
   const trimmed = text.trim();
   if (trimmed.includes('<Counters') && trimmed.includes('notExecuted')) return 'trx';
@@ -104,16 +130,19 @@ export function detectFormat(text) {
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     const data = JSON.parse(trimmed);
     if (data.numPassedTests !== undefined || data.numFailedTests !== undefined) return 'jest';
+    if (data.stats && data.stats.expected !== undefined && data.stats.unexpected !== undefined) return 'playwright';
+    if (data.stats && Array.isArray(data.results)) return 'cypress';
     if (data.stats && data.stats.passes !== undefined) return 'mocha';
     if (data.summary && (data.summary.passed !== undefined || data.summary.failed !== undefined)) return 'pytest';
     if (Array.isArray(data.violations)) return 'axe';
     if (data.categories && data.categories.performance) return 'lighthouse';
     if (Array.isArray(data.mutants)) return 'stryker';
+    if (data.metrics && (data.root_group || data.metrics.http_req_duration)) return 'k6';
   }
-  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse or stryker.');
+  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress or k6.');
 }
 
-const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker']);
+const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6']);
 
 export function ingestText(text, format = 'auto') {
   if (!FORMATS.has(format)) throw new Error(`Unsupported format: ${format}`);
@@ -130,5 +159,8 @@ export function ingestText(text, format = 'auto') {
   if (kind === 'axe') return axe(data);
   if (kind === 'lighthouse') return lighthouse(data);
   if (kind === 'stryker') return stryker(data);
+  if (kind === 'playwright') return playwright(data);
+  if (kind === 'cypress') return cypress(data);
+  if (kind === 'k6') return k6(data);
   throw new Error(`Unsupported format: ${format}`);
 }

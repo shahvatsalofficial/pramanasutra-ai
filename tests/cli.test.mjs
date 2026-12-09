@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { loadEvidence, classifyEvidence } from '../packages/cli/lib/evidence.mjs';
+import { ingestText } from '../packages/cli/lib/ingest.mjs';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
 import { escapeHtml, html, markdown, sarif } from '../packages/cli/lib/report.mjs';
 import { text } from '../packages/cli/lib/i18n.mjs';
@@ -506,3 +507,89 @@ test('every docs page has a language, a skip link, a main landmark, and named im
     }
   }
 });
+
+test('a constant assertion and a forced success are blocking; a real assertion is not', () => temp((folder) => {
+  put(folder, 'tests/sum.test.js', 'test("sum", () => { expect(value).toBe(true); });\n');
+  put(folder, '.github/workflows/ci.yml', 'name: CI\n');
+  put(folder, 'LICENSE', 'example');
+  const quiet = scanProject(folder);
+  assert.equal(quiet.findings.some((item) => item.ruleId === 'WEAK_ASSERTION' || item.ruleId === 'HIDES_FAILURE'), false);
+  put(folder, 'tests/weak.test.js', 'test("t", () => { expect(' + 'true).toBe(' + 'true); });\n');
+  put(folder, 'scripts/hide.js', 'npm test ' + '||' + ' true\n');
+  put(folder, '.github/workflows/ci.yml', 'name: CI\n' + 'continue-on-error:' + ' true\n');
+  const report = scanProject(folder);
+  assert.ok(report.findings.some((item) => item.ruleId === 'WEAK_ASSERTION'));
+  assert.ok(report.findings.some((item) => item.ruleId === 'HIDES_FAILURE'));
+  assert.equal(evaluateGate(report).decision, 'NO_GO');
+}));
+
+test('a passed-count drop warns by default and blocks when the policy says so', () => temp((folder) => {
+  put(folder, 'tests/sum.test.js', 'test("sum", () => {});\n');
+  put(folder, '.github/workflows/ci.yml', 'name: CI\n');
+  put(folder, 'LICENSE', 'example');
+  put(folder, '.pramanasutra/baseline.json', '{"passed":100}\n');
+  const report = scanProject(folder);
+  assert.equal(report.inventory.baselinePassed, 100);
+  const evidence = JSON.parse(evidenceDoc());
+  assert.equal(evaluateGate(report, evidence).decision, 'REVIEW_REQUIRED');
+  assert.match(evaluateGate(report, evidence).reasons.join(' '), /baseline/);
+  const strict = { name: 'strict', blockOnFocusedTests: true, blockOnSkippedTests: false, blockOnTestCountDrop: true };
+  assert.equal(evaluateGate(report, evidence, strict).decision, 'NO_GO');
+  put(folder, '.pramanasutra/baseline.json', '{"passed":"many"}\n');
+  assert.throws(() => scanProject(folder), /baseline.json/);
+}));
+
+test('an expired quarantine is a finding and a future expiry is not', () => temp((folder) => {
+  put(folder, 'tests/sum.test.js', 'test("sum", () => {});\n');
+  put(folder, '.pramanasutra/quarantine.json', JSON.stringify({ tests: [{ id: 'login', expires: '2099-01-01T00:00:00.000Z' }] }));
+  assert.equal(scanProject(folder).findings.some((item) => item.ruleId === 'QUARANTINE_EXPIRED'), false);
+  put(folder, '.pramanasutra/quarantine.json', JSON.stringify({ tests: [{ id: 'login', expires: '2020-01-01T00:00:00.000Z' }] }));
+  const report = scanProject(folder);
+  assert.ok(report.findings.some((item) => item.ruleId === 'QUARANTINE_EXPIRED'));
+  assert.equal(evaluateGate(report).decision, 'NO_GO');
+}));
+
+test('local history flags a test that both passed and failed', () => temp((folder) => {
+  put(folder, 'tests/sum.test.js', 'test("sum", () => {});\n');
+  for (let i = 1; i <= 4; i += 1) put(folder, `.pramanasutra/history/run-${i}.json`, JSON.stringify({ tests: [{ name: 'login', status: 'pass' }] }));
+  assert.equal(scanProject(folder).findings.some((item) => item.ruleId === 'FLAKY_TEST'), false);
+  put(folder, '.pramanasutra/history/run-5.json', JSON.stringify({ tests: [{ name: 'login', status: 'fail' }] }));
+  assert.ok(scanProject(folder).findings.some((item) => item.ruleId === 'FLAKY_TEST'));
+}));
+
+test('a changed source file with no same-stem test is flagged', () => temp((folder) => {
+  const git = (args) => {
+    const res = spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+  };
+  git(['init', '-b', 'main']);
+  git(['config', 'user.email', 'dev@example.com']);
+  git(['config', 'user.name', 'dev']);
+  put(folder, 'src/widget.js', 'export const n = 1;\n');
+  put(folder, 'tests/sum.test.js', 'test("sum", () => {});\n');
+  put(folder, '.github/workflows/ci.yml', 'name: CI\n');
+  put(folder, 'LICENSE', 'example');
+  git(['add', '.']);
+  git(['commit', '-m', 'base']);
+  put(folder, 'src/widget.js', 'export const n = 2;\n');
+  const bare = scanProject(folder, { changed: true });
+  assert.ok(bare.findings.some((item) => item.ruleId === 'CHANGED_WITHOUT_TEST'));
+  put(folder, 'tests/widget.test.js', 'test("widget", () => {});\n');
+  const covered = scanProject(folder, { changed: true });
+  assert.equal(covered.findings.some((item) => item.ruleId === 'CHANGED_WITHOUT_TEST'), false);
+}));
+
+test('playwright, cypress and k6 reports become evidence counts', () => {
+  const playwright = ingestText(JSON.stringify({ stats: { expected: 3, unexpected: 1, skipped: 0 } }));
+  assert.equal(playwright.failed, 1);
+  assert.equal(playwright.command, 'ingest playwright');
+  const cypress = ingestText(JSON.stringify({ stats: { passes: 2, failures: 0, pending: 1 }, results: [] }));
+  assert.equal(cypress.passed, 2);
+  assert.equal(cypress.command, 'ingest cypress');
+  const breached = ingestText(JSON.stringify({ metrics: { http_req_duration: { thresholds: { 'p(95)<500': false } } }, root_group: {} }));
+  assert.equal(breached.failed, 1);
+  assert.equal(breached.command, 'ingest k6');
+  const quiet = ingestText(JSON.stringify({ metrics: { http_req_duration: { thresholds: { 'p(95)<500': true } } }, root_group: {} }));
+  assert.equal(quiet.failed, 0);
+});
+

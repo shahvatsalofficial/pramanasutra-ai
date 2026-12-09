@@ -14,7 +14,11 @@ No. The scan, the gate, the report writer and the skill installer do not open ne
 
 ### Why is the gate REVIEW_REQUIRED when I can see tests?
 
-Because nobody passed `--evidence`, or the evidence is unverified, or it records zero passes, or the scan was partial, or CI or a license file is missing under the policy. A clean reading of the files is not a test run. That split is the point of the tool.
+Because nobody passed `--evidence`, or the evidence is unverified, or it records zero passes, or the scan was partial, or CI or a license file is missing under the policy, or a stored baseline passed-count dropped by more than half. A clean reading of the files is not a test run. That split is the point of the tool.
+
+### What does a local history flake mean?
+
+`FLAKY_TEST` means one test name is `pass` in a file under `.pramanasutra/history` and `fail` in another. The CLI reads at most 20 JSON files in that folder. It does not call Buildkite, Datadog, or GitHub. An expired date in `.pramanasutra/quarantine.json` is a separate high finding. A future expiry is not.
 
 ### Why did a clean scan still not say ready?
 

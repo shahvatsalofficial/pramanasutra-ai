@@ -3,9 +3,9 @@ import { readRegular } from './evidence.mjs';
 
 export const DEFAULT_POLICY = Object.freeze({
   name: 'recommended', releaseRequiresExecutedEvidence: true, blockOnFocusedTests: true,
-  blockOnSkippedTests: false, requireCi: true, requireLicense: true, requireTests: true
+  blockOnSkippedTests: false, blockOnTestCountDrop: false, requireCi: true, requireLicense: true, requireTests: true
 });
-const BOOLEAN_KEYS = ['releaseRequiresExecutedEvidence', 'blockOnFocusedTests', 'blockOnSkippedTests', 'requireCi', 'requireLicense', 'requireTests'];
+const BOOLEAN_KEYS = ['releaseRequiresExecutedEvidence', 'blockOnFocusedTests', 'blockOnSkippedTests', 'blockOnTestCountDrop', 'requireCi', 'requireLicense', 'requireTests'];
 // Keys that exist for documentation/forward-compat. Their value is only accepted if safe.
 const FIXED_KEYS = { schemaVersion: '1.0.0', allowAutomatedDeployment: false, manualApprovalsRequired: true };
 const MAX_POLICY_BYTES = 100_000;
