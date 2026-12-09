@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.5.5. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.5.6. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.5.6
+
+`attest --key <ed25519-private.pem>` writes an in-toto Statement inside a DSSE envelope, signed with a key you supply (Node `crypto`, no new dependency). `verify` and `release-check` take `--pubkey <ed25519-public.pem>` and check the signature and the evidence digest offline. A changed evidence file, a wrong key, or a missing `--pubkey` fails. This is a signature by a key you choose. It is not Sigstore keyless signing, it does not prove who holds the key, it is not `verify --github`, and the strict policy still accepts a matching local hash as before. Schema stays `1.0.0`.
 
 ## Implemented in 0.5.5
 

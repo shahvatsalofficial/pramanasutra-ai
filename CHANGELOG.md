@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.6 - 2026-12-10
+
+### Added
+- `attest --key <ed25519-private.pem>` signs the evidence digest with a key you supply and writes an in-toto Statement v1 in a DSSE envelope (predicate type `https://pramanasutra.dev/evidence/v1`). It uses Node `crypto`. No dependency was added.
+- `verify` and `release-check` accept `--pubkey <ed25519-public.pem>`. They check the signature and the evidence SHA-256 offline. A changed evidence file, a wrong key, or a missing `--pubkey` is an error. The private key is never written to the attestation.
+
+### Not claimed
+- This is not Sigstore keyless signing and not `verify --github`. It does not prove who holds the key. You decide which public key to trust. The strict policy still accepts a matching local hash attestation. No network call, no transparency log, no SLSA provenance. Schema stays `1.0.0`. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.5.5 - 2026-12-10
 
 ### Added
