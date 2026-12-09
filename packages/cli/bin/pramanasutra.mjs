@@ -19,7 +19,7 @@ Usage:
   pramanasutra agents list [--json]
   pramanasutra scan --path <dir> [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low] [--lang <code>]
   pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
-  pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker]
+  pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker|playwright|cypress|k6|nunit|xunit|rspec|pit|cargo-mutants]
   pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512]
   pramanasutra verify --evidence <file> [--attestation <file>] [--json]
   pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>]

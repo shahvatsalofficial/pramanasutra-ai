@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.4 - 2026-12-10
+
+### Added
+- `ingest` reads NUnit XML (`test-run` counts), xUnit XML (`assembly` counts, summed), and RSpec JSON (`summary`). It also reads two mutation reports: PIT `mutations.xml` and cargo-mutants `outcomes.json`. A surviving or uncovered PIT mutant, or a missed cargo-mutants mutant, is a failing count, so the gate is `NO_GO`. Counts above one million are refused.
+- `pit` and `cargo-mutants` evidence is a killed-versus-missed count. It is not a mutation-score threshold and it does not list mutants by line.
+
+### Fixed
+- 0.5.3 is on npm. Its publish job moved to Node 24.24.0 because Node 22's npm 10 signs provenance and then the registry returns 404.
+
+### Not claimed
+- Still not 20 adapters: no lcov, Cobertura, JaCoCo, surefire-specific, or PHPUnit-specific reader, and no fuzzer. No Sigstore, no `verify --github`, no coverage percent, no mutation-score policy, no study on real repositories. Schema stays `1.0.0`. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.5.3 - 2026-12-09
 
 ### Added

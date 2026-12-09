@@ -121,8 +121,60 @@ function k6(data) {
   return finish(failed ? 0 : 1, failed, 0, 'k6');
 }
 
+function xmlCount(tag, name) {
+  const match = tag.match(new RegExp(`\\b${name}="(\\d{1,7})"`));
+  return match ? Number(match[1]) : 0;
+}
+
+function nunit(text) {
+  const run = text.match(/<test-run\b[^>]*>/);
+  if (!run) throw new Error('NUnit report has no test-run element');
+  return finish(boundedCount(xmlCount(run[0], 'passed'), 'nunit'), boundedCount(xmlCount(run[0], 'failed'), 'nunit'), boundedCount(xmlCount(run[0], 'skipped'), 'nunit'), 'nunit');
+}
+
+function xunit(text) {
+  let passed = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const tag of text.match(/<assembly\b[^>]*>/g) || []) {
+    passed += xmlCount(tag, 'passed');
+    failed += xmlCount(tag, 'failed');
+    skipped += xmlCount(tag, 'skipped');
+  }
+  return finish(boundedCount(passed, 'xunit'), boundedCount(failed, 'xunit'), boundedCount(skipped, 'xunit'), 'xunit');
+}
+
+function pit(text) {
+  let killed = 0;
+  let missed = 0;
+  for (const tag of text.match(/<mutation\b[^>]*>/g) || []) {
+    const status = (tag.match(/\bstatus='([A-Z_]+)'/) || tag.match(/\bstatus="([A-Z_]+)"/) || [])[1];
+    if (status === 'KILLED' || status === 'TIMED_OUT' || status === 'MEMORY_ERROR' || status === 'RUN_ERROR') killed += 1;
+    else if (status === 'SURVIVED' || status === 'NO_COVERAGE') missed += 1;
+  }
+  return finish(boundedCount(killed, 'pit'), boundedCount(missed, 'pit'), 0, 'pit');
+}
+
+function rspec(data) {
+  const summary = data.summary || {};
+  const total = boundedCount(summary.example_count || 0, 'rspec');
+  const failed = boundedCount(summary.failure_count || 0, 'rspec');
+  const pending = boundedCount(summary.pending_count || 0, 'rspec');
+  return finish(Math.max(0, total - failed - pending), failed, pending, 'rspec');
+}
+
+function cargoMutants(data) {
+  const outcomes = Array.isArray(data.outcomes) ? data.outcomes : [];
+  const caught = outcomes.filter((item) => item && item.summary === 'CaughtMutant').length;
+  const missed = outcomes.filter((item) => item && item.summary === 'MissedMutant').length;
+  return finish(boundedCount(caught, 'cargo-mutants'), boundedCount(missed, 'cargo-mutants'), 0, 'cargo-mutants');
+}
+
 export function detectFormat(text) {
   const trimmed = text.trim();
+  if (trimmed.includes('<test-run')) return 'nunit';
+  if (trimmed.includes('<assemblies') || (trimmed.includes('<assembly ') && trimmed.includes('passed='))) return 'xunit';
+  if (trimmed.includes('<mutations') && trimmed.includes('<mutation')) return 'pit';
   if (trimmed.includes('<Counters') && trimmed.includes('notExecuted')) return 'trx';
   if (trimmed.includes('<testcase') || trimmed.includes('<testsuites') || trimmed.includes('<testsuite')) return 'junit';
   if (trimmed.startsWith('TAP version') || /^ok \d/m.test(trimmed) || /^not ok \d/m.test(trimmed)) return 'tap';
@@ -137,12 +189,14 @@ export function detectFormat(text) {
     if (Array.isArray(data.violations)) return 'axe';
     if (data.categories && data.categories.performance) return 'lighthouse';
     if (Array.isArray(data.mutants)) return 'stryker';
+    if (data.summary && data.summary.example_count !== undefined) return 'rspec';
+    if (Array.isArray(data.outcomes)) return 'cargo-mutants';
     if (data.metrics && (data.root_group || data.metrics.http_req_duration)) return 'k6';
   }
-  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress or k6.');
+  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress, k6, nunit, xunit, rspec, pit or cargo-mutants.');
 }
 
-const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6']);
+const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6', 'nunit', 'xunit', 'rspec', 'pit', 'cargo-mutants']);
 
 export function ingestText(text, format = 'auto') {
   if (!FORMATS.has(format)) throw new Error(`Unsupported format: ${format}`);
@@ -152,7 +206,12 @@ export function ingestText(text, format = 'auto') {
   if (kind === 'trx') return trx(text);
   if (kind === 'tap') return tap(text);
   if (kind === 'go') return go(text);
+  if (kind === 'nunit') return nunit(text);
+  if (kind === 'xunit') return xunit(text);
+  if (kind === 'pit') return pit(text);
   const data = JSON.parse(text);
+  if (kind === 'rspec') return rspec(data);
+  if (kind === 'cargo-mutants') return cargoMutants(data);
   if (kind === 'jest') return jest(data);
   if (kind === 'mocha') return mocha(data);
   if (kind === 'pytest') return pytest(data);

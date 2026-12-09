@@ -579,6 +579,21 @@ test('a changed source file with no same-stem test is flagged', () => temp((fold
   assert.equal(covered.findings.some((item) => item.ruleId === 'CHANGED_WITHOUT_TEST'), false);
 }));
 
+test('nunit, xunit, rspec, pit and cargo-mutants reports become evidence counts', () => {
+  const nunit = ingestText('<test-run id="2" total="4" passed="2" failed="1" skipped="1"></test-run>');
+  assert.deepEqual([nunit.passed, nunit.failed, nunit.skipped, nunit.command], [2, 1, 1, 'ingest nunit']);
+  const xunit = ingestText('<assemblies><assembly name="a" total="3" passed="2" failed="1" skipped="0"/><assembly name="b" total="2" passed="2" failed="0" skipped="0"/></assemblies>');
+  assert.deepEqual([xunit.passed, xunit.failed, xunit.command], [4, 1, 'ingest xunit']);
+  const rspec = ingestText(JSON.stringify({ summary: { example_count: 5, failure_count: 1, pending_count: 1 } }));
+  assert.deepEqual([rspec.passed, rspec.failed, rspec.skipped], [3, 1, 1]);
+  const pit = ingestText("<mutations><mutation detected='true' status='KILLED'/><mutation detected='false' status='SURVIVED'/><mutation detected='false' status='NO_COVERAGE'/></mutations>");
+  assert.deepEqual([pit.passed, pit.failed, pit.command], [1, 2, 'ingest pit']);
+  assert.equal(pit.exitCode, 1);
+  const cargo = ingestText(JSON.stringify({ outcomes: [{ summary: 'Success' }, { summary: 'CaughtMutant' }, { summary: 'MissedMutant' }, { summary: 'Unviable' }] }));
+  assert.deepEqual([cargo.passed, cargo.failed, cargo.command], [1, 1, 'ingest cargo-mutants']);
+  assert.throws(() => ingestText('<test-run total="9999999" passed="9999999"></test-run>'), /safe non-negative integer/);
+});
+
 test('playwright, cypress and k6 reports become evidence counts', () => {
   const playwright = ingestText(JSON.stringify({ stats: { expected: 3, unexpected: 1, skipped: 0 } }));
   assert.equal(playwright.failed, 1);
