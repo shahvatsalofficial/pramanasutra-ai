@@ -91,5 +91,9 @@ export function classifyEvidence(evidence, context = {}) {
   if (now - executed > 120 * 24 * 60 * 60 * 1000) return { state: 'inconclusive', reasons: ['Evidence executedAt is older than 120 days.'] };
   if (context.head && evidence.commit && evidence.commit !== context.head) return { state: 'inconclusive', reasons: ['Evidence commit does not match the scanned HEAD.'] };
   if (context.head && evidence.github && evidence.github.sha && evidence.github.sha !== context.head) return { state: 'inconclusive', reasons: ['Evidence GitHub sha does not match the scanned HEAD.'] };
+  if (Number.isInteger(context.baselinePassed) && context.baselinePassed > evidence.passed * 2) {
+    const reasons = ['Passed count dropped below half of the stored baseline.'];
+    return { state: context.blockOnTestCountDrop ? 'failing' : 'inconclusive', reasons };
+  }
   return { state: 'passing', reasons: [] };
 }

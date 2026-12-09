@@ -1,12 +1,16 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.5.2. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.5.3. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
 
+## Implemented in 0.5.3
+
+`WEAK_ASSERTION` flags a constant compared with itself. `HIDES_FAILURE` flags a command or workflow that hides a test failure. `.pramanasutra/baseline.json` records a passed count. A new evidence file below half of that count stays `REVIEW_REQUIRED` unless `blockOnTestCountDrop` is true, which `policies/strict.json` sets, and then the gate is `NO_GO`. An expired entry in `.pramanasutra/quarantine.json` is `QUARANTINE_EXPIRED`. Up to 20 files in `.pramanasutra/history` are compared locally: the same test name as both `pass` and `fail` is `FLAKY_TEST`. `--changed` adds `CHANGED_WITHOUT_TEST` when a changed source file has no test file with the same stem. That match is a file name, not a call graph. `ingest` also reads Playwright JSON, Cypress JSON, and a k6 summary whose threshold is false. Still not Sigstore. Still not a fuzzer. Still not a coverage percent. Still not a study of real pull requests. Schema stays `1.0.0`.
+
 ## Implemented in 0.5.2
 
-The table below started at 0.3.7. Those rows are still true. Since then the CLI also has `ingest`, `attest`, `verify --attestation`, `passport`, `export`, `ask` and `mcp`. `attest` is a local hash of the evidence bytes. It is not Sigstore and not a signature. The unscoped npm package `pramanasutra` was published at 0.5.0. `main` is 0.5.2. Confirm the registry with `npm view pramanasutra version`. A `.pramanasutraignore` line that starts with `!` restores a path a previous rule hid. `--changed --base <ref>` adds `ref...HEAD`. `.feature`, `.robot`, `.jmx`, and a Rust file with `#[cfg(test)]` count as tests. `Makefile` and the other named build files count as manifests. `npm run quality` fails if the start page version drifts or a placeholder `packages/*` readme drops the word planned. The logo files in `docs/brand/` are the README lockup and the mark in the docs header. OpenSSF badge level is Passing. Silver is unmet because one account publishes npm. Gold is not submitted. Scorecard is not 10.
+The table below started at 0.3.7. Those rows are still true. Since then the CLI also has `ingest`, `attest`, `verify --attestation`, `passport`, `export`, `ask` and `mcp`. `attest` is a local hash of the evidence bytes. It is not Sigstore and not a signature. The unscoped npm package `pramanasutra` was published at 0.5.0. This tree is 0.5.3. Confirm the registry with `npm view pramanasutra version`. A `.pramanasutraignore` line that starts with `!` restores a path a previous rule hid. `--changed --base <ref>` adds `ref...HEAD`. `.feature`, `.robot`, `.jmx`, and a Rust file with `#[cfg(test)]` count as tests. `Makefile` and the other named build files count as manifests. `npm run quality` fails if the start page version drifts or a placeholder `packages/*` readme drops the word planned. The logo files in `docs/brand/` are the README lockup and the mark in the docs header. OpenSSF badge level is Passing. Silver is unmet because one account publishes npm. Gold is not submitted. Scorecard is not 10.
 
 ## Implemented in 0.3.7
 
@@ -39,7 +43,7 @@ These README-level packages exist as notes only. The CLI does not import them.
 | Browser and device checks | No driver is bundled |
 | Accessibility measurement | The access skill plans. It does not score |
 | Performance measurement | The load skill plans. It does not generate load |
-| Coverage, flake detection from history, mutation testing | No storage, no history |
+| Coverage percent, hosted flake import, mutation score thresholds | Local history comparison exists. No coverage file percent, no analytics API, no mutation threshold |
 | SBOM and SLSA provenance | No release attestation workflow |
 | A long-running server or a local model adapter | `packages/server` is a note |
 | Live smoke test in each IDE | Install paths only |

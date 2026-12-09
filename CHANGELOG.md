@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.3 - 2026-12-09
+
+### Added
+- `WEAK_ASSERTION` (high) when a line asserts a constant against itself. An assertion of a real value is not flagged.
+- `HIDES_FAILURE` (high) when a script or workflow forces success, continues after an error, or allows a run with no tests.
+- `.pramanasutra/baseline.json` stores `{ "passed": N }`. If new evidence passed fewer than half of those tests, the recommended policy stays `REVIEW_REQUIRED`. `policies/strict.json` sets `blockOnTestCountDrop`, and that drop is `NO_GO`.
+- `.pramanasutra/quarantine.json` with an expiry in the past is `QUARANTINE_EXPIRED` (high). A future expiry is not.
+- Up to 20 JSON files in `.pramanasutra/history`. A test name that is `pass` in one file and `fail` in another is `FLAKY_TEST` (high). No analytics service is contacted.
+- `CHANGED_WITHOUT_TEST` (high) when `--changed` lists a source file and no test file uses the same stem. The match is a file name, not a call graph.
+- `ingest` reads Playwright JSON, Cypress JSON (`stats` plus `results`), and a k6 summary. A k6 threshold recorded as false becomes a failing count. The CLI still does not run those tools.
+
+### Not claimed
+- This is not Sigstore, not in-toto, and there is no `verify --github`.
+- Ingest is not 20 adapters. There is no fuzzer, no coverage percent, and no PIT, mutmut, cargo-mutants, or go-mutesting adapter.
+- No precision number on real repositories, and no study of ten pull requests.
+- The evidence schema stays `1.0.0`. OpenSSF Gold is not earned. Scorecard is not 10. Publishing this version to npm is a separate step from this commit.
+
 ## 0.5.2 - 2026-12-09
 
 ### Fixed

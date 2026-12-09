@@ -25,7 +25,9 @@ PramanaSutra AI (from *pramana*, "valid proof") is an open-source **QA and relea
 
 > **No extra API key.** Skills use the IDE's own model. The CLI makes no network calls and has no telemetry.
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.5.2. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.5.3. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
+
+Version 0.5.3 flags a constant-to-itself assertion, a command that hides a failure, an expired local quarantine, a test name that both passed and failed in `.pramanasutra/history`, and a changed source file with no same-stem test. A stored baseline passed-count that drops by more than half stays in review unless strict policy blocks it. `ingest` also accepts Playwright, Cypress, and k6 summaries. None of that calls a network, signs the evidence, or runs the target's tests.
 
 ## At a glance
 
