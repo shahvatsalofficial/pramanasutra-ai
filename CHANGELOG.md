@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.5 - 2026-12-10
+
+### Added
+- `ingest` reads go-mutesting output (killed versus survived), Pa11y JSON (each `error` issue is a failing count), and Dredd JSON (`stats`). `ingest` now has 21 report formats. Several more tools work through the JUnit reader (surefire, PHPUnit, mutmut `junitxml`, Schemathesis JUnit output), but that is the existing reader, not a new one.
+- A seeded random and mutated-input test runs 3000 rounds against `ingestText`. Every round must either throw an `Error` or return non-negative integer counts. It is a self-written test with a fixed seed. It is not a coverage-guided fuzzer, not OSS-Fuzz, and it adds no dependency.
+
+### Not claimed
+- No coverage percent, diff coverage, retry or duration analytics. No mutation-score threshold in policy. No OpenAPI diff. No Sigstore, in-toto or `verify --github`. No precision study on 20 repositories and no 80% study on 10 pull requests. Schema stays `1.0.0`. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.5.4 - 2026-12-10
 
 ### Added
