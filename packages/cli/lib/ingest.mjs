@@ -170,8 +170,27 @@ function cargoMutants(data) {
   return finish(boundedCount(caught, 'cargo-mutants'), boundedCount(missed, 'cargo-mutants'), 0, 'cargo-mutants');
 }
 
+function goMutesting(text) {
+  const match = text.match(/The mutation score is [0-9.]+ \((\d{1,7}) passed, (\d{1,7}) failed/);
+  if (!match) throw new Error('go-mutesting report has no mutation score line');
+  return finish(boundedCount(Number(match[1]), 'go-mutesting'), boundedCount(Number(match[2]), 'go-mutesting'), 0, 'go-mutesting');
+}
+
+function pa11y(data) {
+  if (!Array.isArray(data)) throw new Error('Pa11y report must be a JSON array of issues');
+  const errors = data.filter((item) => item && item.type === 'error').length;
+  return finish(errors ? 0 : 1, boundedCount(errors, 'pa11y'), 0, 'pa11y');
+}
+
+function dredd(data) {
+  const stats = data.stats || {};
+  const failed = boundedCount(stats.failures || 0, 'dredd') + boundedCount(stats.errors || 0, 'dredd');
+  return finish(boundedCount(stats.passes || 0, 'dredd'), boundedCount(failed, 'dredd'), boundedCount(stats.skipped || 0, 'dredd'), 'dredd');
+}
+
 export function detectFormat(text) {
   const trimmed = text.trim();
+  if (trimmed.includes('The mutation score is')) return 'go-mutesting';
   if (trimmed.includes('<test-run')) return 'nunit';
   if (trimmed.includes('<assemblies') || (trimmed.includes('<assembly ') && trimmed.includes('passed='))) return 'xunit';
   if (trimmed.includes('<mutations') && trimmed.includes('<mutation')) return 'pit';
@@ -184,6 +203,8 @@ export function detectFormat(text) {
     if (data.numPassedTests !== undefined || data.numFailedTests !== undefined) return 'jest';
     if (data.stats && data.stats.expected !== undefined && data.stats.unexpected !== undefined) return 'playwright';
     if (data.stats && Array.isArray(data.results)) return 'cypress';
+    if (Array.isArray(data) && data.length > 0 && data.every((item) => item && typeof item.code === 'string' && typeof item.type === 'string')) return 'pa11y';
+    if (data.stats && data.stats.errors !== undefined && data.stats.skipped !== undefined && data.stats.passes !== undefined) return 'dredd';
     if (data.stats && data.stats.passes !== undefined) return 'mocha';
     if (data.summary && (data.summary.passed !== undefined || data.summary.failed !== undefined)) return 'pytest';
     if (Array.isArray(data.violations)) return 'axe';
@@ -193,10 +214,10 @@ export function detectFormat(text) {
     if (Array.isArray(data.outcomes)) return 'cargo-mutants';
     if (data.metrics && (data.root_group || data.metrics.http_req_duration)) return 'k6';
   }
-  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress, k6, nunit, xunit, rspec, pit or cargo-mutants.');
+  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress, k6, nunit, xunit, rspec, pit, cargo-mutants, go-mutesting, pa11y or dredd.');
 }
 
-const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6', 'nunit', 'xunit', 'rspec', 'pit', 'cargo-mutants']);
+const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6', 'nunit', 'xunit', 'rspec', 'pit', 'cargo-mutants', 'go-mutesting', 'pa11y', 'dredd']);
 
 export function ingestText(text, format = 'auto') {
   if (!FORMATS.has(format)) throw new Error(`Unsupported format: ${format}`);
@@ -209,7 +230,10 @@ export function ingestText(text, format = 'auto') {
   if (kind === 'nunit') return nunit(text);
   if (kind === 'xunit') return xunit(text);
   if (kind === 'pit') return pit(text);
+  if (kind === 'go-mutesting') return goMutesting(text);
   const data = JSON.parse(text);
+  if (kind === 'pa11y') return pa11y(data);
+  if (kind === 'dredd') return dredd(data);
   if (kind === 'rspec') return rspec(data);
   if (kind === 'cargo-mutants') return cargoMutants(data);
   if (kind === 'jest') return jest(data);

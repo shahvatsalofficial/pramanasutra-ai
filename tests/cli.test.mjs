@@ -594,6 +594,55 @@ test('nunit, xunit, rspec, pit and cargo-mutants reports become evidence counts'
   assert.throws(() => ingestText('<test-run total="9999999" passed="9999999"></test-run>'), /safe non-negative integer/);
 });
 
+test('go-mutesting, pa11y and dredd reports become evidence counts', () => {
+  const mutesting = ingestText('The mutation score is 0.571429 (4 passed, 3 failed, 0 duplicated, 0 skipped, total is 7)');
+  assert.deepEqual([mutesting.passed, mutesting.failed, mutesting.command], [4, 3, 'ingest go-mutesting']);
+  assert.throws(() => ingestText('x', 'go-mutesting'), /no mutation score/);
+  const issues = ingestText(JSON.stringify([{ code: 'WCAG2AA.X', type: 'error' }, { code: 'WCAG2AA.Y', type: 'warning' }]));
+  assert.deepEqual([issues.passed, issues.failed, issues.command], [0, 1, 'ingest pa11y']);
+  assert.equal(ingestText('[]', 'pa11y').failed, 0);
+  assert.throws(() => ingestText('{}', 'pa11y'), /JSON array/);
+  const dredd = ingestText(JSON.stringify({ stats: { tests: 5, failures: 1, errors: 1, passes: 2, skipped: 1 }, tests: [] }));
+  assert.deepEqual([dredd.passed, dredd.failed, dredd.skipped, dredd.command], [2, 2, 1, 'ingest dredd']);
+});
+
+test('ingest survives seeded random and mutated input without crashing', () => {
+  let seed = 20261210;
+  const next = (limit) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed % limit;
+  };
+  const samples = [
+    '<testsuite tests="2" failures="1"><testcase name="a"/></testsuite>',
+    '<test-run total="3" passed="2" failed="1" skipped="0"></test-run>',
+    "<mutations><mutation status='KILLED'/></mutations>",
+    '{"summary":{"example_count":3,"failure_count":1,"pending_count":0}}',
+    '{"stats":{"expected":2,"unexpected":1,"skipped":0}}',
+    '[{"code":"A","type":"error"}]',
+    'TAP version 13\nok 1 a\nnot ok 2 b',
+    'The mutation score is 0.5 (1 passed, 1 failed, 0 duplicated, 0 skipped, total is 2)'
+  ];
+  const junk = ['<', '>', '"', '{', '}', '[', ']', '9999999999', '-1', 'NaN', '\u0000', '&', 'null', ',', ':'];
+  for (let round = 0; round < 3000; round += 1) {
+    let text = samples[next(samples.length)];
+    for (let edit = next(4); edit >= 0; edit -= 1) {
+      const at = next(text.length + 1);
+      const op = next(3);
+      if (op === 0) text = text.slice(0, at) + junk[next(junk.length)] + text.slice(at);
+      else if (op === 1) text = text.slice(0, at) + text.slice(at + 1 + next(5));
+      else text = text.slice(0, at);
+    }
+    try {
+      const evidence = ingestText(text);
+      for (const key of ['passed', 'failed', 'skipped']) {
+        assert.ok(Number.isInteger(evidence[key]) && evidence[key] >= 0, `${key} invalid for ${JSON.stringify(text)}`);
+      }
+    } catch (error) {
+      assert.ok(error instanceof Error, 'ingest must throw an Error');
+    }
+  }
+});
+
 test('playwright, cypress and k6 reports become evidence counts', () => {
   const playwright = ingestText(JSON.stringify({ stats: { expected: 3, unexpected: 1, skipped: 0 } }));
   assert.equal(playwright.failed, 1);
