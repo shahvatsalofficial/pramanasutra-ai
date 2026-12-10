@@ -25,7 +25,7 @@ PramanaSutra AI (from *pramana*, "valid proof") is an open-source **QA and relea
 
 > **No extra API key.** Skills use the IDE's own model. The CLI makes no network calls and has no telemetry.
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.5.5. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.5.6. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
 
 Version 0.5.3 flags a constant-to-itself assertion, a command that hides a failure, an expired local quarantine, a test name that both passed and failed in `.pramanasutra/history`, and a changed source file with no same-stem test. A stored baseline passed-count that drops by more than half stays in review unless strict policy blocks it. `ingest` also accepts Playwright, Cypress, k6, NUnit, xUnit, RSpec, PIT, cargo-mutants, go-mutesting, Pa11y, and Dredd reports. None of that calls a network, signs the evidence, or runs the target's tests.
 
@@ -69,7 +69,7 @@ npm test
 
 The first check exits 2. The second exits 0.
 
-`ingest` turns a JUnit, TRX, TAP, Jest, Mocha, pytest, Go, axe, Lighthouse or Stryker report into evidence JSON. It does not run that tool. `attest` writes a local sha256 of those bytes. It is not Sigstore. `passport` writes an unsigned summary. `export` writes a control-name map. That map is not a certification. `ask` and `mcp` read a local report. They do not call a model or a CVE feed.
+`ingest` turns a JUnit, TRX, TAP, Jest, Mocha, pytest, Go, axe, Lighthouse or Stryker report into evidence JSON. It does not run that tool. `attest` writes a local sha256 of those bytes, or with `--key` an Ed25519 signature in an in-toto DSSE envelope that `verify --pubkey` checks offline. It is not Sigstore. `passport` writes an unsigned summary. `export` writes a control-name map. That map is not a certification. `ask` and `mcp` read a local report. They do not call a model or a CVE feed.
 
 Pattern checks in a scan can flag a credential-shaped string, an unpinned GitHub Action, hidden Unicode, a Node 16 or 18 engine range, `0.0.0.0/0` in Terraform, a `FROM` line that uses `:latest`, and a database URL that includes a password. No CVE database, cloud account or database is contacted. A workspace `packages/*` package with no detected tests cannot reach ready.
 

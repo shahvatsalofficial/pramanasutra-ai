@@ -5,7 +5,7 @@ import { scanProject, evaluateGate } from '../lib/scanner.mjs';
 import { loadPolicy } from '../lib/policy.mjs';
 import { loadEvidence, readRegular } from '../lib/evidence.mjs';
 import { ingestText } from '../lib/ingest.mjs';
-import { attestBytes, verifyAttestation } from '../lib/attest.mjs';
+import { attestBytes, signEvidence, verifyAttestation } from '../lib/attest.mjs';
 import { passport, controlMap } from '../lib/passport.mjs';
 import { handleMcp } from '../lib/mcp.mjs';
 import { markdown, sarif, writeReports } from '../lib/report.mjs';
@@ -20,8 +20,8 @@ Usage:
   pramanasutra scan --path <dir> [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low] [--lang <code>]
   pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
   pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker|playwright|cypress|k6|nunit|xunit|rspec|pit|cargo-mutants|go-mutesting|pa11y|dredd]
-  pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512]
-  pramanasutra verify --evidence <file> [--attestation <file>] [--json]
+  pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512 | --key <ed25519-private.pem>]
+  pramanasutra verify --evidence <file> [--attestation <file>] [--pubkey <ed25519-public.pem>] [--json]
   pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>]
   pramanasutra export --path <dir> --out <map.json>
   pramanasutra ask --report <report.json> --question <text>
@@ -36,7 +36,7 @@ Every scan and release-check writes report.md, report.html, report.json and repo
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
 Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files, plus base...HEAD when --base or GITHUB_BASE_REF is set. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base']);
+const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey']);
 const HASHES = new Set(['sha256', 'sha384', 'sha512']);
 function assign(flags, key, value) {
   if (typeof value !== 'string' || value.length === 0 || value.length > 4096 || /[\0\r\n]/.test(value)) {
@@ -85,6 +85,10 @@ export function main(rawArgs=process.argv.slice(2)) {
     const { flags, words }=parse(rawArgs);
     const command=words[0] || 'help';
     if (flags.hash && command !== 'attest') throw new Error('--hash applies to attest only');
+    if (flags.key && command !== 'attest') throw new Error('--key applies to attest only');
+    if (flags.key && flags.hash) throw new Error('--key and --hash cannot be combined');
+    if (flags.pubkey && command !== 'verify' && command !== 'release-check') throw new Error('--pubkey applies to verify and release-check only');
+    const pubkey = flags.pubkey ? readRegular(flags.pubkey, 20_000, '--pubkey must be a regular file (not a symlink)').toString('utf8') : null;
     if(command==='help' || command==='--help' || command==='-h') {console.log(HELP);return 0;}
     if(command==='version' || command==='--version' || command==='-v') {emit(flags.json?{product:'PramanaSutra AI',version:VERSION}:`PramanaSutra AI ${VERSION}`,!!flags.json);return 0;}
     if(command==='doctor') {
@@ -102,9 +106,10 @@ export function main(rawArgs=process.argv.slice(2)) {
     }
     if(command==='verify') {
       if(!flags.evidence) throw new Error('Use verify --evidence <file>');
-      const attestation = flags.attestation ? verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8'))) : null;
+      const attestation = flags.attestation ? verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8')), pubkey) : null;
       const ev=loadEvidence(flags.evidence);
-      emit(flags.json?{...ev, attestation}:`Evidence valid: source=${ev.source}, passed=${ev.passed}, failed=${ev.failed}, exitCode=${ev.exitCode}. ${attestation?'Local sha256 matches. Not Sigstore.':'Provenance is only as trustworthy as its source.'}`,!!flags.json);
+      const proof = attestation && attestation.signed ? `Ed25519 signature verified for key ${attestation.keyid.slice(0, 16)}. You choose which key to trust. Not Sigstore.` : 'Local sha256 matches. Not Sigstore.';
+      emit(flags.json?{...ev, attestation}:`Evidence valid: source=${ev.source}, passed=${ev.passed}, failed=${ev.failed}, exitCode=${ev.exitCode}. ${attestation?proof:'Provenance is only as trustworthy as its source.'}`,!!flags.json);
       return 0;
     }
     if(command==='ingest') {
@@ -117,9 +122,12 @@ export function main(rawArgs=process.argv.slice(2)) {
     }
     if(command==='attest') {
       if(!flags.evidence || !flags.out) throw new Error('Use attest --evidence <file> --out <attestation.json>');
-      const doc = attestBytes(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), flags.hash || 'sha256');
+      const evidenceBytes = readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)');
+      const doc = flags.key
+        ? signEvidence(evidenceBytes, readRegular(flags.key, 20_000, '--key must be a regular file (not a symlink)').toString('utf8'), path.basename(flags.evidence))
+        : attestBytes(evidenceBytes, flags.hash || 'sha256');
       fs.writeFileSync(flags.out, JSON.stringify(doc, null, 2));
-      emit(flags.json?doc:doc.note,!!flags.json);
+      emit(flags.json?doc:(flags.key ? 'Signed with the supplied Ed25519 key. Verify with --pubkey. Not Sigstore.' : doc.note),!!flags.json);
       return 0;
     }
     if(command==='ask') {
@@ -153,7 +161,7 @@ export function main(rawArgs=process.argv.slice(2)) {
       let attestationOk = false;
       if (flags.attestation) {
         if (command !== 'release-check' || !flags.evidence) throw new Error('--attestation applies to release-check and needs --evidence');
-        verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8')));
+        verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8')), pubkey);
         attestationOk = true;
       }
       const report=scanProject(flags.path, { changed: !!flags.changed, base: flags.base || null });
