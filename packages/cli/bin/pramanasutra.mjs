@@ -89,7 +89,7 @@ export function main(rawArgs=process.argv.slice(2)) {
     if (flags.key && flags.hash) throw new Error('--key and --hash cannot be combined');
     if (flags.pubkey && command !== 'verify' && command !== 'release-check') throw new Error('--pubkey applies to verify and release-check only');
     const pubkey = flags.pubkey ? readRegular(flags.pubkey, 20_000, '--pubkey must be a regular file (not a symlink)').toString('utf8') : null;
-    if(command==='help' || command==='--help' || command==='-h') {console.log(HELP);return 0;}
+    if(command==='help' || command==='--help' || command==='-h' || words.includes('--help') || words.includes('-h')) {console.log(HELP);return 0;}
     if(command==='version' || command==='--version' || command==='-v') {emit(flags.json?{product:'PramanaSutra AI',version:VERSION}:`PramanaSutra AI ${VERSION}`,!!flags.json);return 0;}
     if(command==='doctor') {
       const major=Number(process.versions.node.split('.')[0]);

@@ -149,6 +149,16 @@ test('version and --version print the package version',()=>{
   assert.equal(run(['--version']).status, 0);
   assert.equal(run(['--help']).status, 0);
 });
+test('--help and -h work after a subcommand, not only at the top level',()=>{
+  for(const command of ['attest','verify','ingest','scan','release-check']) {
+    for(const flag of ['--help','-h']) {
+      const res=run([command,flag]);
+      assert.equal(res.status,0,`${command} ${flag}: ${res.stderr}`);
+      assert.match(res.stdout,/PramanaSutra AI v/);
+      assert.doesNotMatch(res.stderr,/Use /);
+    }
+  }
+});
 test('release report quotes supplied evidence in Markdown and HTML',()=>temp(folder=>{
   cleanProject(folder);
   put(folder,'ev.json',evidenceDoc({command:'<script>alert(1)</script>',passed:12,failed:0}));

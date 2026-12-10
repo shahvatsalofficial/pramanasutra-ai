@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.5.6. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.5.7. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.5.7
+
+`--help` and `-h` work after a subcommand, for example `attest --help`, and print the full usage with exit 0. Before 0.5.7 they printed the subcommand's usage error and exited 1. Tested for attest, verify, ingest, scan and release-check.
 
 ## Implemented in 0.5.6
 
