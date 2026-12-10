@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.7 - 2026-12-10
+
+### Fixed
+- `--help` and `-h` work after a subcommand (`attest --help`, `verify -h`, `ingest --help`, `scan --help`, `release-check --help`). They print the full usage and exit 0. Before, they printed the subcommand's usage error and exited 1.
+
+### Not claimed
+- No new evidence adapter, no new attestation feature. Schema stays `1.0.0`. Sigstore, `verify --github`, coverage percent, mutation-score threshold, OpenAPI diff and the 20-repo and 10-PR studies are still not built. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.5.6 - 2026-12-10
 
 ### Added
