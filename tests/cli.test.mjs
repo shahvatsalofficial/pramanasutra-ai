@@ -50,7 +50,7 @@ test('clean static project still requires review without test run',()=>temp(fold
   put(folder,'tests/sum.test.js','test("sum", () => {});');
   put(folder,'.github/workflows/ci.yml','name: CI\n');
   put(folder,'LICENSE','example');
-  const report=scanProject(folder);assert.equal(report.findings.length,0);assert.equal(evaluateGate(report).decision,'REVIEW_REQUIRED');
+  const report=scanProject(folder);assert.deepEqual(report.findings.map((item)=>item.ruleId),['EMPTY_TEST_BODY']);assert.equal(evaluateGate(report).decision,'REVIEW_REQUIRED');
 }));
 test('report HTML escapes untrusted strings',()=>temp(folder=>{
   put(folder,'tests/sum.test.js','test.only("sum", () => {});');
@@ -294,7 +294,7 @@ test('report markdown and html contain decision, evidence location and remediati
 }));
 
 test('committed fixtures produce the expected rules and decisions',()=>{
-  const expect={'clean-project':[[],'READY_FOR_HUMAN_APPROVAL'],'focused-test':[['FOCUSED_TEST'],'NO_GO'],'missing-ci':[['NO_CI'],'REVIEW_REQUIRED'],'missing-tests':[['NO_TESTS'],'REVIEW_REQUIRED'],'unsafe-names':[['FOCUSED_TEST'],'NO_GO'],'multi-language':[['NO_CI','NO_LICENSE','SKIPPED_TEST','SKIPPED_TEST','SKIPPED_TEST'],'REVIEW_REQUIRED']};
+  const expect={'clean-project':[[],'READY_FOR_HUMAN_APPROVAL'],'focused-test':[['EMPTY_TEST_BODY','EMPTY_TEST_BODY','FOCUSED_TEST'],'NO_GO'],'missing-ci':[['NO_CI'],'REVIEW_REQUIRED'],'missing-tests':[['NO_TESTS'],'REVIEW_REQUIRED'],'unsafe-names':[['EMPTY_TEST_BODY','FOCUSED_TEST'],'NO_GO'],'multi-language':[['NO_CI','NO_LICENSE','SKIPPED_TEST','SKIPPED_TEST','SKIPPED_TEST','SKIP_AGED','SKIP_AGED','SKIP_AGED'],'REVIEW_REQUIRED']};
   for(const [name,[rules,decision]] of Object.entries(expect)){
     const dir=path.join(root,'fixtures',name);const r=scanProject(dir);
     const evFile=path.join(dir,'evidence.json');
