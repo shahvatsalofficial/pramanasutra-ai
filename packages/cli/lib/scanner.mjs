@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { classifyEvidence, readRegular } from './evidence.mjs';
 import { DEFAULT_POLICY } from './policy.mjs';
+import { scanSmellLine } from './smells.mjs';
+import { collectHistoryStats, flakeScore, rankFlakyTests } from './flaky.mjs';
+import { computeChangeImpact, sourcesWithoutTests } from './impact.mjs';
+
+export { rankFlakyTests, computeChangeImpact };
 
 const SKIP_ALWAYS = new Set(['.git', 'node_modules', '.venv', 'venv', '.next', '.nuxt', '.turbo', '.cache', '.idea', '.gradle']);
 const SKIP_ROOT = new Set(['dist', 'build', 'target', 'coverage', 'reports', 'pramanasutra-reports', 'vendor', 'bin', 'obj']);
@@ -14,9 +19,12 @@ const TEST_NAME = /[a-z0-9](?:Tests?|Spec|IT)\.(?:java|kt|cs|swift|scala|php|dar
 const FOCUSED = /^\s*(?:(?:await\s+)?(?:(?:test|it|describe)(?:\.[A-Za-z_$]+)*\.only(?:\.[A-Za-z_$]+)*|(?:fit|fdescribe))\s*(?:\(|['"]))/;
 const SKIPPED = /^\s*(?:(?:await\s+)?(?:(?:test|it|describe)(?:\.[A-Za-z_$]+)*\.(?:skip|todo)(?:\.[A-Za-z_$]+)*|(?:xit|xtest|xdescribe))\s*(?:\(|['"]))/;
 const SKIPPED_ALT = /^\s*(?:@pytest\.mark\.(?:skip|xfail)|@unittest\.skip\w*|@Ignore\b|@Disabled\b|(?:\w+\.)?t\.Skip(?:Now)?\s*\(|pytest\.(?:skip|xfail)\s*\(|self\.skipTest\s*\(|raise\s+unittest\.SkipTest\b|\[(?:Fact|Theory)\(Skip\s*=|\[Ignore(?:Attribute)?\b|#\[ignore(?:\s*=|\])|DISABLED_[A-Z0-9_]+\s*\(|@tag\s+:skip\b)/;
+const CONFIG_OR_CI = /(?:^|\/)(?:package\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|playwright\.config\.[^/]+|cypress\.config\.[^/]+|\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.circleci\/config\.yml)$/i;
 const MAX_DEPTH = 22;
 const MAX_FILES = 20000;
 const MAX_SOURCE_SIZE = 2_000_000;
+/** Default skip-age policy when policy.mjs is not extended. Days since blame author-time. */
+const DEFAULT_MAX_SKIP_AGE_DAYS = 30;
 
 function toolVersion() {
   try { return JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version; }
@@ -170,6 +178,7 @@ export function scanProject(target, options = {}) {
     } catch { /* unreadable or oversized rust files stay out of the test list */ }
   }
   const findings = [];
+  const skipSites = [];
   const manifests = entries.filter(p => MANIFEST.test(p));
   const workflows = entries.filter(p => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(p) || /(?:^|\/)(?:\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.circleci\/config\.yml|\.buildkite\/pipeline\.yml|\.drone\.yml|woodpecker\.ya?ml)$/.test(p));
   for (const rel of testFiles) {
@@ -185,9 +194,24 @@ export function scanProject(target, options = {}) {
       const line=lines[i];
       // Deliberately small heuristic rule set. Not a language parser.
       if (FOCUSED.test(line)) findings.push(finding('FOCUSED_TEST','high','medium','Focused test found','A focused test declaration may silently omit other tests.',{path:rel,line:i+1},'Remove .only / fit / fdescribe, then execute the full suite.'));
-      if (SKIPPED.test(line) || SKIPPED_ALT.test(line)) findings.push(finding('SKIPPED_TEST','low','medium','Skipped test found','A skipped test needs review before release.',{path:rel,line:i+1},'Confirm the skip is intended, tracked and does not conceal a required case.'));
+      if (SKIPPED.test(line) || SKIPPED_ALT.test(line)) {
+        findings.push(finding('SKIPPED_TEST','low','medium','Skipped test found','A skipped test needs review before release.',{path:rel,line:i+1},'Confirm the skip is intended, tracked and does not conceal a required case.'));
+        skipSites.push({ path: rel, line: i + 1 });
+      }
+      scanSmellLine(rel, line, i + 1, findings, finding);
     }
   }
+  for (const rel of entries) {
+    if (!CONFIG_OR_CI.test(rel) || testFiles.includes(rel)) continue;
+    let lines;
+    try {
+      const buf = readRegular(path.join(targetPath, ...rel.split('/')), MAX_SOURCE_SIZE);
+      if (buf.includes(0)) continue;
+      lines = buf.toString('utf8').split(/\r?\n/);
+    } catch { continue; }
+    for (let i = 0; i < lines.length; i++) scanSmellLine(rel, lines[i], i + 1, findings, finding);
+  }
+  flagAgedSkips(targetPath, skipSites, findings, options, limitations);
   if (oversizedFiles) limitations.push(`Skipped inspecting ${oversizedFiles} large test file(s) (> ${MAX_SOURCE_SIZE} bytes).`);
   if (binaryFiles) limitations.push(`Skipped inspecting ${binaryFiles} binary test file(s); they contain NUL bytes and were not treated as source.`);
   if (ignoredPaths) limitations.push(`Excluded ${ignoredPaths} path(s) listed in .pramanasutraignore. Excluded content was not inspected.`);
@@ -195,14 +219,17 @@ export function scanProject(target, options = {}) {
     findings.push(finding('IGNORED_TESTS', 'high', 'high', 'Ignore rule can hide tests', 'A .pramanasutraignore rule matches a test path or a glob. Hidden tests were not inspected, so the gate cannot be ready.', { path: '.pramanasutraignore', line: null }, 'Remove test paths from .pramanasutraignore, or accept that this scan stays incomplete.'));
   }
   let changedFiles = null;
+  let impact = null;
   if (options.changed) {
     const changed = readChanged(targetPath, options.base || process.env.GITHUB_BASE_REF);
     changedFiles = changed.files;
     limitations.push(changed.note);
+    impact = computeChangeImpact(targetPath, changedFiles, entries);
+    limitations.push(impact.note);
   }
   scanIntel(targetPath, entries, findings, limitations);
   const baselinePassed = readLocalStore(targetPath, findings);
-  flagChangedWithoutTest(changedFiles, entries, findings);
+  flagChangedWithoutTest(changedFiles, entries, findings, impact);
   if (!testFiles.length) findings.push(finding('NO_TESTS','medium','medium','No tests discovered','No test files matched the starter\'s supported path conventions.',{path:'.',line:null},'Confirm test framework location; add and execute relevant tests.'));
   if (!workflows.length) findings.push(finding('NO_CI','medium','medium','No recognized CI workflow discovered','No recognized CI configuration was found in the files scanned.',{path:'.',line:null},'Verify your CI configuration and enforce required test gates.'));
   const license = entries.some(p => /^(?:LICENSE|LICENSE\.md|LICENSE\.txt|COPYING)$/i.test(p));
@@ -211,7 +238,7 @@ export function scanProject(target, options = {}) {
     schemaVersion: '1.0.0', product: 'PramanaSutra AI', toolVersion: toolVersion(), generatedAt: new Date().toISOString(), scannedPath: path.basename(targetPath) || ".",
     capabilities: { staticAudit:'executed', testExecution:'not-run', browser:'not-supported', securityScan:'pattern-only', performanceTest:'not-run', aiInference:'not-run' },
     inventory: { fileCount:entries.length, testFiles, manifests, ciWorkflows:workflows, changedFiles, baselinePassed, head: gitHead(targetPath), skippedSymlinks, oversizedFiles, binaryFiles, ignoredPaths, partial:truncated || oversizedFiles > 0 || binaryFiles > 0 || ignore.some(ruleHidesTests) || limitations.some(x=>x.startsWith('Unreadable')) },
-    findings, limitations,
+    findings, limitations, impact,
     releaseGate: null
   };
   return output;
@@ -248,38 +275,67 @@ function readLocalStore(targetPath, findings) {
       if (expires < now) findings.push(finding('QUARANTINE_EXPIRED', 'high', 'high', 'Quarantine expired', 'A listed test is still quarantined and its expiry is in the past. The test id is not copied here.', { path: '.pramanasutra/quarantine.json', line: null }, 'Fix the test and remove the quarantine entry, or set a new expiry.'));
     }
   }
-  const historyDir = path.join(targetPath, '.pramanasutra', 'history');
-  let names = [];
-  try {
-    names = fs.readdirSync(historyDir, { withFileTypes: true }).filter((entry) => entry.isFile() && /^[A-Za-z0-9._-]{1,64}\.json$/.test(entry.name)).map((entry) => entry.name).sort().slice(0, 20);
-  } catch (e) {
-    if (e.code !== 'ENOENT') throw e;
-  }
-  const seen = new Map();
-  for (const name of names) {
-    const data = readJsonLimited(targetPath, `.pramanasutra/history/${name}`);
-    const tests = data && Array.isArray(data.tests) ? data.tests.slice(0, 500) : [];
-    for (const item of tests) {
-      if (!item || typeof item.name !== 'string' || item.name.length < 1 || item.name.length > 200) continue;
-      if (item.status !== 'pass' && item.status !== 'fail') continue;
-      const set = seen.get(item.name) || new Set();
-      set.add(item.status);
-      seen.set(item.name, set);
-    }
-  }
+  const stats = collectHistoryStats(targetPath);
   let flakes = 0;
-  for (const [name, set] of seen) {
+  for (const row of stats.values()) {
     if (flakes >= 50) break;
-    if (set.has('pass') && set.has('fail')) {
-      flakes += 1;
-      findings.push(finding('FLAKY_TEST', 'high', 'high', 'Test both passed and failed in local history', 'One test name is pass in one history file and fail in another. The name is not copied here. No analytics service was contacted.', { path: '.pramanasutra/history', line: null }, 'Reproduce the flip locally. This is a file comparison, not a hosted flake score.'));
-    }
+    if (!(row.pass > 0 && row.fail > 0)) continue;
+    flakes += 1;
+    const score = flakeScore(row);
+    findings.push(finding('FLAKY_TEST', 'high', 'high', 'Test both passed and failed in local history', `One test name is pass in one history file and fail in another. Offline flake score ${score} (fail rate plus capped duration variance). The name is not copied here. No analytics service was contacted.`, { path: '.pramanasutra/history', line: null }, 'Reproduce the flip locally. This is a file comparison, not a hosted flake score.'));
   }
   return baselinePassed;
 }
 
-function flagChangedWithoutTest(changedFiles, entries, findings) {
+function resolveMaxSkipAgeDays(options = {}) {
+  const n = options.maxSkipAgeDays ?? options.policy?.maxSkipAgeDays ?? DEFAULT_MAX_SKIP_AGE_DAYS;
+  return Number.isInteger(n) && n > 0 && n <= 3650 ? n : DEFAULT_MAX_SKIP_AGE_DAYS;
+}
+
+/** Read-only git blame author-time for one line. Returns epoch seconds or null. */
+function blameAuthorTime(root, rel, line) {
+  if (!Number.isInteger(line) || line < 1 || line > 1_000_000) return null;
+  if (typeof rel !== 'string' || !rel || rel.includes('\0') || rel.includes('..')) return null;
+  const res = spawnSync('git', ['-C', root, 'blame', '-L', `${line},${line}`, '--porcelain', '--', rel], { encoding: 'utf8' });
+  if (res.status !== 0) return null;
+  const match = res.stdout.match(/^author-time\s+(\d+)$/m);
+  if (!match) return null;
+  const epoch = Number(match[1]);
+  return Number.isFinite(epoch) && epoch > 0 ? epoch : null;
+}
+
+function flagAgedSkips(root, skipSites, findings, options, limitations) {
+  if (!skipSites.length) return;
+  const maxDays = resolveMaxSkipAgeDays(options);
+  const nowSec = Math.floor((options.now instanceof Date ? options.now.getTime() : Date.now()) / 1000);
+  let blamed = 0;
+  let unavailable = 0;
+  for (const site of skipSites.slice(0, 100)) {
+    const epoch = blameAuthorTime(root, site.path, site.line);
+    if (epoch == null) {
+      unavailable += 1;
+      continue;
+    }
+    blamed += 1;
+    const ageDays = Math.floor((nowSec - epoch) / 86400);
+    if (ageDays > maxDays) {
+      findings.push(finding('SKIP_AGED', 'medium', 'high', 'Skipped test older than policy age', `A skip line is older than maxSkipAgeDays (${maxDays}). Age is from git blame author-time only.`, { path: site.path, line: site.line }, 'Un-skip and fix the case, or refresh the skip with a tracked reason.'));
+    }
+  }
+  if (blamed === 0 && unavailable > 0) {
+    limitations.push('git blame was not available for skipped lines, so skip age was not evaluated. No dates were invented.');
+  }
+}
+
+function flagChangedWithoutTest(changedFiles, entries, findings, impact) {
   if (!Array.isArray(changedFiles)) return;
+  const missing = impact ? sourcesWithoutTests(impact) : null;
+  if (missing) {
+    for (const rel of missing) {
+      findings.push(finding('CHANGED_WITHOUT_TEST', 'high', 'high', 'Changed source has no matching test', 'A changed source file has no affected test via the JS/TS import graph and no same-stem test file. The match is static, not a bundler resolve.', { path: rel, line: null }, 'Add a test that imports this module, or a same-stem test file, or review the change without treating this scan as proof of coverage.'));
+    }
+    return;
+  }
   const source = /\.(?:[cm]?[jt]sx?|py|go)$/i;
   for (const rel of changedFiles) {
     if (!source.test(rel) || isTestFile(rel)) continue;
@@ -350,7 +406,20 @@ export function evaluateGate(report, evidence = null, policy = DEFAULT_POLICY, c
   const blocking = report.findings.filter(f =>
     ['critical', 'high'].includes(f.severity) ? (f.ruleId !== 'FOCUSED_TEST' || policy.blockOnFocusedTests)
       : (f.ruleId === 'SKIPPED_TEST' && policy.blockOnSkippedTests));
-  const ev = classifyEvidence(evidence, { head: report.inventory?.head || null, now: context.now, testFiles: report.inventory?.testFiles?.length || 0, baselinePassed: report.inventory?.baselinePassed ?? null, blockOnTestCountDrop: policy.blockOnTestCountDrop === true });
+  const ev = classifyEvidence(evidence, {
+    head: report.inventory?.head || null,
+    now: context.now,
+    testFiles: report.inventory?.testFiles?.length || 0,
+    baselinePassed: report.inventory?.baselinePassed ?? null,
+    blockOnTestCountDrop: policy.blockOnTestCountDrop === true,
+    blockOnFlakyPass: policy.blockOnFlakyPass === true,
+    minCoverageLines: policy.minCoverageLines,
+    minCoverageBranches: policy.minCoverageBranches,
+    minDiffCoverage: policy.minDiffCoverage,
+    minMutationScore: policy.minMutationScore,
+    maxSkipAgeDays: policy.maxSkipAgeDays,
+    minSections: policy.minSections
+  });
   const reasons = [];
   let decision;
   if (blocking.length) {

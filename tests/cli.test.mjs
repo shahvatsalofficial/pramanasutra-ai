@@ -6,8 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { loadEvidence, classifyEvidence } from '../packages/cli/lib/evidence.mjs';
+import { loadEvidence, classifyEvidence, validateEvidence } from '../packages/cli/lib/evidence.mjs';
 import { ingestText } from '../packages/cli/lib/ingest.mjs';
+import { loadPolicy } from '../packages/cli/lib/policy.mjs';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
 import { escapeHtml, html, markdown, sarif } from '../packages/cli/lib/report.mjs';
 import { text } from '../packages/cli/lib/i18n.mjs';
@@ -692,5 +693,166 @@ test('playwright, cypress and k6 reports become evidence counts', () => {
   assert.equal(breached.command, 'ingest k6');
   const quiet = ingestText(JSON.stringify({ metrics: { http_req_duration: { thresholds: { 'p(95)<500': true } } }, root_group: {} }));
   assert.equal(quiet.failed, 0);
+});
+
+test('evidence schema 1.0.0 and 1.1.0 are accepted; other versions fail closed', () => {
+  const base = { source: 'ci-ingested', command: 'npm test', executedAt: '2026-11-01T10:00:00Z', exitCode: 0, passed: 2, failed: 0 };
+  assert.equal(validateEvidence({ ...base, schemaVersion: '1.0.0' }).schemaVersion, '1.0.0');
+  assert.equal(validateEvidence({ ...base, schemaVersion: '1.1.0' }).schemaVersion, '1.1.0');
+  assert.throws(() => validateEvidence({ ...base, schemaVersion: '1.2.0' }), /schemaVersion/);
+});
+
+test('evidence 1.1 optional fields validate bounds and unknown keys fail closed', () => {
+  const base = { schemaVersion: '1.1.0', source: 'local-executed', command: 'npm test', executedAt: '2026-11-01T10:00:00Z', exitCode: 0, passed: 2, failed: 0 };
+  const ok = validateEvidence({
+    ...base,
+    coverage: { linesPct: 90, branchesPct: 80, functionsPct: 70, diffPct: 85, format: 'lcov' },
+    tests: [{ name: 'a', status: 'pass', durationMs: 10, retries: 0 }],
+    mutation: { killed: 8, survived: 2, score: 80, survivors: [{ file: 'a.js', line: 3, mutator: 'Boolean' }] },
+    sections: { performance: 92, p95: 120 },
+    openapi: { added: 1, removed: 0, changed: 2 }
+  });
+  assert.equal(ok.coverage.linesPct, 90);
+  assert.equal(ok.mutation.score, 80);
+  assert.equal(ok.openapi.changed, 2);
+  assert.throws(() => validateEvidence({ ...base, coverage: { linesPct: 101 } }), /coverage.linesPct/);
+  assert.throws(() => validateEvidence({ ...base, coverage: { surprise: 1 } }), /unknown key/);
+  assert.throws(() => validateEvidence({ ...base, tests: [{ name: 'x', status: 'maybe' }] }), /status/);
+  assert.throws(() => validateEvidence({ ...base, openapi: { added: -1 } }), /openapi.added/);
+  assert.throws(() => validateEvidence({ ...base, sections: { a: 'nope' } }), /finite number/);
+});
+
+test('retry masking turns pass+retries into flaky; blockOnFlakyPass fails the gate', () => {
+  const base = { schemaVersion: '1.1.0', source: 'ci-ingested', command: 'npm test', executedAt: '2026-11-01T10:00:00Z', exitCode: 0, passed: 2, failed: 0 };
+  const masked = validateEvidence({ ...base, tests: [{ name: 'flaky-one', status: 'pass', retries: 2, durationMs: 5 }] });
+  assert.equal(masked.tests[0].status, 'flaky');
+  const open = classifyEvidence(masked, { now: Date.parse('2026-11-02T00:00:00.000Z'), testFiles: 1, blockOnFlakyPass: false });
+  assert.equal(open.state, 'passing');
+  const blocked = classifyEvidence(masked, { now: Date.parse('2026-11-02T00:00:00.000Z'), testFiles: 1, blockOnFlakyPass: true });
+  assert.equal(blocked.state, 'failing');
+  assert.match(blocked.reasons.join(' '), /flaky pass/);
+});
+
+test('duration median*10 outliers make evidence inconclusive', () => {
+  const evidence = validateEvidence({
+    schemaVersion: '1.1.0', source: 'ci-ingested', command: 'npm test', executedAt: '2026-11-01T10:00:00Z',
+    exitCode: 0, passed: 3, failed: 0,
+    tests: [
+      { name: 'a', status: 'pass', durationMs: 10 },
+      { name: 'b', status: 'pass', durationMs: 12 },
+      { name: 'c', status: 'pass', durationMs: 200 }
+    ]
+  });
+  const result = classifyEvidence(evidence, { now: Date.parse('2026-11-02T00:00:00.000Z'), testFiles: 1 });
+  assert.equal(result.state, 'inconclusive');
+  assert.match(result.reasons.join(' '), /durationMs/);
+});
+
+test('coverage and mutation policy thresholds fail when evidence is below the floor', () => {
+  const evidence = validateEvidence({
+    schemaVersion: '1.1.0', source: 'ci-ingested', command: 'npm test', executedAt: '2026-11-01T10:00:00Z',
+    exitCode: 0, passed: 4, failed: 0,
+    coverage: { linesPct: 70, branchesPct: 60, diffPct: 40 },
+    mutation: { killed: 5, survived: 5, score: 50 },
+    sections: { performance: 40 }
+  });
+  const now = Date.parse('2026-11-02T00:00:00.000Z');
+  assert.equal(classifyEvidence(evidence, { now, testFiles: 1, minCoverageLines: 80 }).state, 'failing');
+  assert.equal(classifyEvidence(evidence, { now, testFiles: 1, minCoverageBranches: 70 }).state, 'failing');
+  assert.equal(classifyEvidence(evidence, { now, testFiles: 1, minDiffCoverage: 50 }).state, 'failing');
+  assert.equal(classifyEvidence(evidence, { now, testFiles: 1, minMutationScore: 75 }).state, 'failing');
+  assert.equal(classifyEvidence(evidence, { now, testFiles: 1, minSections: { performance: 90 } }).state, 'failing');
+  assert.equal(classifyEvidence(evidence, { now, testFiles: 1, minCoverageLines: 60, minMutationScore: 40 }).state, 'passing');
+});
+
+test('policy loads optional numeric keys fail-closed and keeps FIXED_KEYS', () => temp((folder) => {
+  put(folder, 'ok.json', JSON.stringify({
+    name: 'gated',
+    minCoverageLines: 80,
+    minCoverageBranches: 70,
+    minDiffCoverage: 60,
+    minMutationScore: 75,
+    maxSkipAgeDays: 14,
+    blockOnFlakyPass: true,
+    minSections: { performance: 90 }
+  }));
+  const policy = loadPolicy(path.join(folder, 'ok.json'));
+  assert.equal(policy.minCoverageLines, 80);
+  assert.equal(policy.maxSkipAgeDays, 14);
+  assert.equal(policy.blockOnFlakyPass, true);
+  assert.equal(policy.minSections.performance, 90);
+  put(folder, 'bad-pct.json', JSON.stringify({ minCoverageLines: 120 }));
+  assert.throws(() => loadPolicy(path.join(folder, 'bad-pct.json')), /0 to 100/);
+  put(folder, 'bad-age.json', JSON.stringify({ maxSkipAgeDays: 0 }));
+  assert.throws(() => loadPolicy(path.join(folder, 'bad-age.json')), /positive integer/);
+  put(folder, 'weak.json', JSON.stringify({ allowAutomatedDeployment: true }));
+  assert.throws(() => loadPolicy(path.join(folder, 'weak.json')), /cannot be weakened/);
+  put(folder, 'manual.json', JSON.stringify({ manualApprovalsRequired: false }));
+  assert.throws(() => loadPolicy(path.join(folder, 'manual.json')), /cannot be weakened/);
+}));
+
+test('release-check applies coverage thresholds from policy', () => temp((folder) => {
+  cleanProject(folder);
+  put(folder, 'ev.json', evidenceDoc({
+    schemaVersion: '1.1.0',
+    coverage: { linesPct: 50, branchesPct: 50, diffPct: 50 }
+  }));
+  put(folder, 'policy.json', JSON.stringify({ name: 'cov', minCoverageLines: 80 }));
+  const res = run(['release-check', '--path', folder, '--evidence', path.join(folder, 'ev.json'), '--policy', path.join(folder, 'policy.json'), '--no-report']);
+  assert.equal(res.status, 2, res.stderr + res.stdout);
+}));
+
+test('ingest emits schemaVersion 1.1.0 and carries mutation/sections when available', () => {
+  const tap = ingestText('TAP version 13\nok 1 a\nok 2 b');
+  assert.equal(tap.schemaVersion, '1.1.0');
+  const light = ingestText(JSON.stringify({ categories: { performance: { score: 0.9 } } }));
+  assert.equal(light.schemaVersion, '1.1.0');
+  assert.equal(light.sections.performance, 90);
+  const mut = ingestText(JSON.stringify({ mutants: [{ status: 'Killed' }, { status: 'Killed' }, { status: 'Survived' }] }));
+  assert.equal(mut.mutation.killed, 2);
+  assert.equal(mut.mutation.survived, 1);
+  assert.equal(mut.mutation.score, 66.7);
+  assert.equal(mut.mutation.survivors, undefined);
+});
+
+test('lcov, cobertura and jacoco reports become coverage counts', () => {
+  const lcov = ingestText('SF:a.js\nDA:1,1\nLF:4\nLH:3\nBRF:2\nBRH:1\nend_of_record\n');
+  assert.equal(lcov.command, 'ingest lcov');
+  assert.deepEqual([lcov.passed, lcov.failed, lcov.coverage.linesPct, lcov.coverage.branchesPct], [3, 1, 75, 50]);
+  const cobertura = ingestText('<coverage lines-covered="8" lines-valid="10" branches-covered="1" branches-valid="4"/>');
+  assert.equal(cobertura.command, 'ingest cobertura');
+  assert.deepEqual([cobertura.passed, cobertura.failed, cobertura.coverage.linesPct], [8, 2, 80]);
+  assert.throws(() => ingestText('<!DOCTYPE coverage [<!ENTITY x "y">]><coverage lines-valid="1" lines-covered="1"/>'), /document type/);
+  const jacoco = ingestText('<report><counter type="LINE" missed="1" covered="1"/><counter type="LINE" missed="2" covered="8"/><counter type="BRANCH" missed="1" covered="1"/></report>');
+  assert.equal(jacoco.command, 'ingest jacoco');
+  assert.deepEqual([jacoco.passed, jacoco.failed, jacoco.coverage.linesPct, jacoco.coverage.branchesPct], [8, 2, 80, 50]);
+});
+
+test('stryker survivor lines and openapi-diff', () => temp((folder) => {
+  const mut = ingestText(JSON.stringify({ mutants: [{ status: 'Survived', fileName: 'src/a.js', location: { start: { line: 4 } }, mutatorName: 'BooleanLiteral' }, { status: 'Killed' }] }));
+  assert.equal(mut.mutation.survivors[0].file, 'src/a.js');
+  assert.equal(mut.mutation.survivors[0].line, 4);
+  assert.equal(mut.mutation.score, 50);
+  const baseDoc = { paths: { '/a': { get: { operationId: 'a' } }, '/b': { post: { operationId: 'b' } } } };
+  const headDoc = { paths: { '/a': { get: { operationId: 'a2' } }, '/c': { get: { operationId: 'c' } } } };
+  put(folder, 'base.json', JSON.stringify(baseDoc));
+  put(folder, 'head.json', JSON.stringify(headDoc));
+  const diff = run(['openapi-diff', '--from', path.join(folder, 'base.json'), '--to', path.join(folder, 'head.json'), '--json']);
+  assert.equal(diff.status, 2, diff.stderr);
+  const body = JSON.parse(diff.stdout);
+  assert.equal(body.removed, 1);
+  assert.equal(body.added, 1);
+  assert.equal(body.changed, 1);
+}));
+
+test('maxSkipAgeDays marks aged skipped evidence inconclusive', () => {
+  const evidence = validateEvidence({
+    schemaVersion: '1.1.0', source: 'ci-ingested', command: 'npm test', executedAt: '2026-10-01T10:00:00Z',
+    exitCode: 0, passed: 5, failed: 0, skipped: 1
+  });
+  const aged = classifyEvidence(evidence, { now: Date.parse('2026-11-01T10:00:00Z'), testFiles: 1, maxSkipAgeDays: 14 });
+  assert.equal(aged.state, 'inconclusive');
+  const fresh = classifyEvidence(evidence, { now: Date.parse('2026-10-05T10:00:00Z'), testFiles: 1, maxSkipAgeDays: 14 });
+  assert.equal(fresh.state, 'passing');
 });
 

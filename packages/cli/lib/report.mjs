@@ -84,6 +84,13 @@ export function markdown(report) {
       L.push(`| GitHub workflow | \`${escMd(ev.github.workflow)}\` |`);
     }
     L.push('');
+    const survivors = ev.mutation && Array.isArray(ev.mutation.survivors) ? ev.mutation.survivors.slice(0, 50) : [];
+    if (survivors.length) {
+      L.push('Surviving mutants from the supplied evidence. PramanaSutra did not run a mutation tool.', '');
+      L.push('| File | Line | Mutator |', '|---|---|---|');
+      for (const item of survivors) L.push(`| ${codeSpan(item.file)} | ${escMd(item.line)} | ${codeSpan(item.mutator || '')} |`);
+      L.push('');
+    }
     L.push(bindingText(ev, messages), '');
   }
   L.push('## Findings at a glance', '');
@@ -162,7 +169,7 @@ export function html(report) {
 ${ev.environment ? `<tr><th scope="row">Environment</th><td>${e(ev.environment)}</td></tr>` : ''}
 ${ev.commit ? `<tr><th scope="row">Commit</th><td><code>${e(ev.commit)}</code></td></tr>` : ''}
 ${ev.github ? `<tr><th scope="row">GitHub repository</th><td><code>${e(ev.github.repository)}</code></td></tr><tr><th scope="row">GitHub commit</th><td><code>${e(ev.github.sha)}</code></td></tr><tr><th scope="row">GitHub run</th><td><code>${e(ev.github.runId)}</code></td></tr><tr><th scope="row">GitHub workflow</th><td><code>${e(ev.github.workflow)}</code></td></tr>` : ''}
-</tbody></table><p>${e(bindingText(ev, messages))}</p>`;
+</tbody></table>${ev.mutation && Array.isArray(ev.mutation.survivors) && ev.mutation.survivors.length ? `<p>Surviving mutants from the supplied evidence. PramanaSutra did not run a mutation tool.</p><table><thead><tr><th scope="col">File</th><th scope="col">Line</th><th scope="col">Mutator</th></tr></thead><tbody>${ev.mutation.survivors.slice(0, 50).map((item) => `<tr><td><code>${e(item.file)}</code></td><td>${e(item.line)}</td><td><code>${e(item.mutator || '')}</code></td></tr>`).join('')}</tbody></table>` : ''}<p>${e(bindingText(ev, messages))}</p>`;
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="PramanaSutra AI QA and release audit report. Decision support, not a certification."><title>PramanaSutra AI QA &amp; Release Audit Report</title><style>${CSS}</style></head><body><a class="skip" href="#content">Skip to content</a><main id="content">
 <p class="muted">PramanaSutra AI &middot; QA &amp; Release Audit &middot; Markdown, HTML, JSON and SARIF are the same audit</p><h1>${e(report.scannedPath)}</h1><p class="muted">Generated ${e(report.generatedAt)} &middot; schema ${e(report.schemaVersion)} &middot; tool ${e(report.toolVersion || '')}</p>
 ${gate ? `<section class="card banner ${e(gate.decision)}" role="status"><p class="muted" style="margin:0">Release decision</p><p style="margin:.35rem 0"><span class="pill ${e(gate.decision)}">${e(gate.decision)}</span></p><p style="margin:.4rem 0 0">${e(messages[`gate.${gate.decision}`])}</p><p class="muted" style="margin:.35rem 0 0">Policy: ${e(gate.policy)} &middot; Supplied test evidence: ${e(gate.evidenceState)}</p></section>` : '<p class="card">Release decision: not evaluated. This was a scan without a gate.</p>'}
@@ -182,6 +189,8 @@ ${Array.isArray(report.inventory.changedFiles) ? `<h2>Changed files</h2><div cla
 
 export function sarif(report) {
   const rules = [...new Map(report.findings.map((finding) => [finding.ruleId, finding])).values()];
+  const survivors = report.evidence && report.evidence.mutation && Array.isArray(report.evidence.mutation.survivors) ? report.evidence.mutation.survivors.slice(0, 50) : [];
+  if (survivors.length) rules.push({ ruleId: 'MUTATION_SURVIVOR', title: 'Surviving mutant', description: 'A supplied mutation report lists a mutant the tests did not kill.', recommendation: 'Add a test that fails when this mutant survives.', severity: 'high', evidence: { path: '.', line: null } });
   const level = (severity) => (severity === 'critical' || severity === 'high' ? 'error' : severity === 'medium' ? 'warning' : 'note');
   return {
     version: '2.1.0',
@@ -214,7 +223,15 @@ export function sarif(report) {
             ...(finding.evidence.line ? { region: { startLine: finding.evidence.line } } : {})
           }
         }]
-      }))
+      })).concat(survivors.map((item) => ({
+        ruleId: 'MUTATION_SURVIVOR',
+        level: 'error',
+        message: { text: `Surviving mutant ${item.mutator || ''}`.trim() },
+        partialFingerprints: {
+          primaryLocationLineHash: createHash('sha256').update(`MUTATION_SURVIVOR|${item.file}|${item.line}|${item.mutator || ''}`).digest('hex')
+        },
+        locations: [{ physicalLocation: { artifactLocation: { uri: item.file || 'pramanasutra-repository-root' }, region: { startLine: item.line } } }]
+      })))
     }]
   };
 }

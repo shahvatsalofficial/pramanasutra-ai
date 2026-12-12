@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 - 2026-12-12
+
+### Added
+- Evidence JSON may be schema `1.1.0` or `1.0.0`. `1.1.0` can carry coverage percents, per-test retries and duration, a mutation score, survivor file and line, section numbers, and an OpenAPI added/removed/changed count. Unknown keys still fail closed. The policy file `schemaVersion` stays `1.0.0` and still cannot turn on automated deployment.
+- Policy keys `minCoverageLines`, `minCoverageBranches`, `minDiffCoverage`, `minMutationScore` (0 to 100), `maxSkipAgeDays`, `blockOnFlakyPass`, and `minSections`. A value under a set floor makes the gate `NO_GO`. Strict policy blocks a flaky pass. Recommended does not set those floors.
+- `ingest` reads lcov, Cobertura, and JaCoCo. Covered lines are the passed count. Missed lines are the failed count. A document type or entity in those XML reports is refused.
+- Stryker and PIT survivors with a file and line are copied into the evidence and shown in the Markdown report, the HTML report, and SARIF as `MUTATION_SURVIVOR`.
+- `openapi-diff --from <base.json> --to <head.json>` compares path operations offline. A removed path or method exits 2.
+- `flaky` ranks names that both passed and failed in `.pramanasutra/history`. Skip lines older than `maxSkipAgeDays` use read-only `git blame` author-time. `--changed` can use a static JS/TS import graph and writes `impact.json`. Extra smell lines cover an empty test body, a sleep, a swallowed catch, a network call in a unit test, mocking the file under test, and retry-until-green config.
+
+### Not claimed
+- `minDiffCoverage` gates a percent the evidence file already contains. This release does not compute diff coverage from executed lines. There is no coverage-guided fuzzer and no public-sample corpus beyond the unit fixtures. There is no precision number for 20 repositories and no 80% number for 10 pull requests. Sigstore keyless, `verify --github`, and GitHub artifact attestations are not in the CLI. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.5.7 - 2026-12-10
 
 ### Fixed

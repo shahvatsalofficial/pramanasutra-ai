@@ -3,12 +3,18 @@ import { readRegular } from './evidence.mjs';
 
 export const DEFAULT_POLICY = Object.freeze({
   name: 'recommended', releaseRequiresExecutedEvidence: true, blockOnFocusedTests: true,
-  blockOnSkippedTests: false, blockOnTestCountDrop: false, requireCi: true, requireLicense: true, requireTests: true
+  blockOnSkippedTests: false, blockOnTestCountDrop: false, blockOnFlakyPass: false,
+  requireCi: true, requireLicense: true, requireTests: true
 });
-const BOOLEAN_KEYS = ['releaseRequiresExecutedEvidence', 'blockOnFocusedTests', 'blockOnSkippedTests', 'blockOnTestCountDrop', 'requireCi', 'requireLicense', 'requireTests'];
+const BOOLEAN_KEYS = ['releaseRequiresExecutedEvidence', 'blockOnFocusedTests', 'blockOnSkippedTests', 'blockOnTestCountDrop', 'blockOnFlakyPass', 'requireCi', 'requireLicense', 'requireTests'];
+const PERCENT_KEYS = ['minCoverageLines', 'minCoverageBranches', 'minDiffCoverage', 'minMutationScore'];
 // Keys that exist for documentation/forward-compat. Their value is only accepted if safe.
 const FIXED_KEYS = { schemaVersion: '1.0.0', allowAutomatedDeployment: false, manualApprovalsRequired: true };
 const MAX_POLICY_BYTES = 100_000;
+
+function isPercent(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
+}
 
 /** Fail-closed policy loader: unknown keys, wrong types, symlinks and unsafe values are rejected. */
 export function loadPolicy(file) {
@@ -23,6 +29,32 @@ export function loadPolicy(file) {
   for (const [key, value] of Object.entries(data)) {
     if (key === 'name') { if (typeof value === 'string' && value.length <= 80) policy.name = value; else errors.push('name must be a string up to 80 chars'); }
     else if (BOOLEAN_KEYS.includes(key)) { if (typeof value === 'boolean') policy[key] = value; else errors.push(`${key} must be a boolean`); }
+    else if (PERCENT_KEYS.includes(key)) {
+      if (isPercent(value)) policy[key] = value;
+      else errors.push(`${key} must be a number from 0 to 100`);
+    }
+    else if (key === 'maxSkipAgeDays') {
+      if (Number.isInteger(value) && value > 0) policy.maxSkipAgeDays = value;
+      else errors.push('maxSkipAgeDays must be a positive integer');
+    }
+    else if (key === 'minSections') {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) errors.push('minSections must be an object of string to number');
+      else {
+        const minSections = {};
+        for (const [section, minimum] of Object.entries(value)) {
+          if (typeof section !== 'string' || !section.trim() || section.length > 200 || section.includes('\0')) {
+            errors.push('minSections keys must be text up to 200 characters');
+            continue;
+          }
+          if (typeof minimum !== 'number' || !Number.isFinite(minimum)) {
+            errors.push(`minSections.${section} must be a finite number`);
+            continue;
+          }
+          minSections[section] = minimum;
+        }
+        policy.minSections = minSections;
+      }
+    }
     else if (key in FIXED_KEYS) { if (value !== FIXED_KEYS[key]) errors.push(`${key} must be ${JSON.stringify(FIXED_KEYS[key])} (cannot be weakened)`); }
     else errors.push(`unknown key: ${key}`);
   }

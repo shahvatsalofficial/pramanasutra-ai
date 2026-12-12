@@ -1,9 +1,9 @@
 /** Turn a runner report into evidence counts. This does not run the runner. */
 
-function finish(passed, failed, skipped, kind) {
+function finish(passed, failed, skipped, kind, extra = {}) {
   const exitCode = failed > 0 ? 1 : 0;
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: '1.1.0',
     source: 'local-executed',
     command: `ingest ${kind}`,
     executedAt: new Date().toISOString(),
@@ -12,7 +12,8 @@ function finish(passed, failed, skipped, kind) {
     failed,
     skipped,
     environment: null,
-    commit: null
+    commit: null,
+    ...extra
   };
 }
 
@@ -85,14 +86,23 @@ function lighthouse(data) {
   const score = data.categories && data.categories.performance ? data.categories.performance.score : null;
   if (typeof score !== 'number') throw new Error('Lighthouse report has no performance score');
   const failed = score < 0.5 ? 1 : 0;
-  return finish(failed ? 0 : 1, failed, 0, 'lighthouse');
+  const sections = { performance: score * 100 };
+  return finish(failed ? 0 : 1, failed, 0, 'lighthouse', { sections });
 }
 
 function stryker(data) {
   const mutants = Array.isArray(data.mutants) ? data.mutants : [];
   const killed = mutants.filter((item) => item.status === 'Killed' || item.status === 'killed').length;
   const survived = mutants.filter((item) => item.status === 'Survived' || item.status === 'survived').length;
-  return finish(killed, survived, 0, 'stryker');
+  const survivors = [];
+  for (const item of mutants) {
+    if (!item || (item.status !== 'Survived' && item.status !== 'survived')) continue;
+    const line = item.location && item.location.start && item.location.start.line;
+    const file = typeof item.fileName === 'string' ? item.fileName : 'unknown';
+    if (!Number.isInteger(line) || line < 1 || file.includes('\0') || survivors.length >= 200) continue;
+    survivors.push({ file: file.slice(0, 500), line, mutator: String(item.mutatorName || 'unknown').slice(0, 200) });
+  }
+  return finish(killed, survived, 0, 'stryker', { mutation: mutationCounts(killed, survived, survivors) });
 }
 
 function boundedCount(value, label) {
@@ -144,15 +154,29 @@ function xunit(text) {
   return finish(boundedCount(passed, 'xunit'), boundedCount(failed, 'xunit'), boundedCount(skipped, 'xunit'), 'xunit');
 }
 
+function attr(tag, name) {
+  const match = tag.match(new RegExp(`\\b${name}='([^']*)'`)) || tag.match(new RegExp(`\\b${name}="([^"]*)"`));
+  return match ? match[1] : '';
+}
+
 function pit(text) {
+  rejectXmlBomb(text, 'PIT');
   let killed = 0;
   let missed = 0;
+  const survivors = [];
   for (const tag of text.match(/<mutation\b[^>]*>/g) || []) {
-    const status = (tag.match(/\bstatus='([A-Z_]+)'/) || tag.match(/\bstatus="([A-Z_]+)"/) || [])[1];
+    const status = attr(tag, 'status');
     if (status === 'KILLED' || status === 'TIMED_OUT' || status === 'MEMORY_ERROR' || status === 'RUN_ERROR') killed += 1;
-    else if (status === 'SURVIVED' || status === 'NO_COVERAGE') missed += 1;
+    else if (status === 'SURVIVED' || status === 'NO_COVERAGE') {
+      missed += 1;
+      const line = Number(attr(tag, 'lineNumber'));
+      const file = attr(tag, 'mutatedClass');
+      if (Number.isInteger(line) && line > 0 && file && survivors.length < 200) survivors.push({ file: file.slice(0, 500), line, mutator: status });
+    }
   }
-  return finish(boundedCount(killed, 'pit'), boundedCount(missed, 'pit'), 0, 'pit');
+  killed = boundedCount(killed, 'pit');
+  missed = boundedCount(missed, 'pit');
+  return finish(killed, missed, 0, 'pit', { mutation: mutationCounts(killed, missed, survivors) });
 }
 
 function rspec(data) {
@@ -163,17 +187,96 @@ function rspec(data) {
   return finish(Math.max(0, total - failed - pending), failed, pending, 'rspec');
 }
 
+function ratioPct(part, total) {
+  if (!Number.isInteger(part) || !Number.isInteger(total) || total < 1) return 0;
+  const value = Math.round((part / total) * 1000) / 10;
+  return Math.min(100, Math.max(0, value));
+}
+
+function mutationCounts(killed, survived, survivors) {
+  const scored = killed + survived;
+  const mutation = { killed, survived, score: ratioPct(killed, scored) };
+  if (survivors && survivors.length) mutation.survivors = survivors.slice(0, 200);
+  return mutation;
+}
+
+function rejectXmlBomb(text, label) {
+  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error(`${label} report must not contain a document type or entity`);
+}
+
+function lcov(text) {
+  let covered = 0;
+  let total = 0;
+  let branchesHit = 0;
+  let branchesFound = 0;
+  let saw = false;
+  for (const line of text.split(/\r?\n/)) {
+    const found = line.match(/^LF:(\d{1,7})$/);
+    const hit = line.match(/^LH:(\d{1,7})$/);
+    const brf = line.match(/^BRF:(\d{1,7})$/);
+    const brh = line.match(/^BRH:(\d{1,7})$/);
+    if (found) { total += Number(found[1]); saw = true; }
+    if (hit) covered += Number(hit[1]);
+    if (brf) branchesFound += Number(brf[1]);
+    if (brh) branchesHit += Number(brh[1]);
+  }
+  if (!saw) throw new Error('lcov report has no LF count');
+  covered = boundedCount(covered, 'lcov');
+  const missed = boundedCount(Math.max(0, total - covered), 'lcov');
+  const coverage = { linesPct: ratioPct(covered, covered + missed), format: 'lcov' };
+  if (branchesFound > 0) coverage.branchesPct = ratioPct(branchesHit, branchesFound);
+  return finish(covered, missed, 0, 'lcov', { coverage });
+}
+
+function cobertura(text) {
+  rejectXmlBomb(text, 'Cobertura');
+  const tag = text.match(/<coverage\b[^>]*>/);
+  if (!tag) throw new Error('Cobertura report has no coverage element');
+  const covered = boundedCount(xmlCount(tag[0], 'lines-covered'), 'cobertura');
+  const valid = boundedCount(xmlCount(tag[0], 'lines-valid'), 'cobertura');
+  if (valid < 1) throw new Error('Cobertura report has no lines-valid count');
+  const missed = boundedCount(Math.max(0, valid - covered), 'cobertura');
+  const coverage = { linesPct: ratioPct(covered, valid), format: 'cobertura' };
+  const branchesValid = xmlCount(tag[0], 'branches-valid');
+  if (branchesValid > 0) coverage.branchesPct = ratioPct(xmlCount(tag[0], 'branches-covered'), branchesValid);
+  return finish(covered, missed, 0, 'cobertura', { coverage });
+}
+
+function jacoco(text) {
+  rejectXmlBomb(text, 'JaCoCo');
+  let bestLines = null;
+  let bestBranches = null;
+  for (const tag of text.match(/<counter\b[^>]*>/g) || []) {
+    const type = (tag.match(/\btype="([A-Z]+)"/) || [])[1];
+    const covered = xmlCount(tag, 'covered');
+    const missed = xmlCount(tag, 'missed');
+    const size = covered + missed;
+    if (type === 'LINE' && (!bestLines || size > bestLines.size)) bestLines = { covered, missed, size };
+    if (type === 'BRANCH' && (!bestBranches || size > bestBranches.size)) bestBranches = { covered, missed, size };
+  }
+  if (!bestLines) throw new Error('JaCoCo report has no LINE counter');
+  const covered = boundedCount(bestLines.covered, 'jacoco');
+  const missed = boundedCount(bestLines.missed, 'jacoco');
+  const coverage = { linesPct: ratioPct(covered, covered + missed), format: 'jacoco' };
+  if (bestBranches && bestBranches.size > 0) coverage.branchesPct = ratioPct(bestBranches.covered, bestBranches.size);
+  return finish(covered, missed, 0, 'jacoco', { coverage });
+}
+
 function cargoMutants(data) {
   const outcomes = Array.isArray(data.outcomes) ? data.outcomes : [];
   const caught = outcomes.filter((item) => item && item.summary === 'CaughtMutant').length;
   const missed = outcomes.filter((item) => item && item.summary === 'MissedMutant').length;
-  return finish(boundedCount(caught, 'cargo-mutants'), boundedCount(missed, 'cargo-mutants'), 0, 'cargo-mutants');
+  const killed = boundedCount(caught, 'cargo-mutants');
+  const survived = boundedCount(missed, 'cargo-mutants');
+  return finish(killed, survived, 0, 'cargo-mutants', { mutation: mutationCounts(killed, survived) });
 }
 
 function goMutesting(text) {
   const match = text.match(/The mutation score is [0-9.]+ \((\d{1,7}) passed, (\d{1,7}) failed/);
   if (!match) throw new Error('go-mutesting report has no mutation score line');
-  return finish(boundedCount(Number(match[1]), 'go-mutesting'), boundedCount(Number(match[2]), 'go-mutesting'), 0, 'go-mutesting');
+  const killed = boundedCount(Number(match[1]), 'go-mutesting');
+  const survived = boundedCount(Number(match[2]), 'go-mutesting');
+  return finish(killed, survived, 0, 'go-mutesting', { mutation: mutationCounts(killed, survived) });
 }
 
 function pa11y(data) {
@@ -190,6 +293,9 @@ function dredd(data) {
 
 export function detectFormat(text) {
   const trimmed = text.trim();
+  if (trimmed.includes('end_of_record') || /^SF:/m.test(trimmed)) return 'lcov';
+  if (trimmed.includes('<counter') && trimmed.includes('type="LINE"')) return 'jacoco';
+  if (trimmed.includes('<coverage') && trimmed.includes('lines-valid=')) return 'cobertura';
   if (trimmed.includes('The mutation score is')) return 'go-mutesting';
   if (trimmed.includes('<test-run')) return 'nunit';
   if (trimmed.includes('<assemblies') || (trimmed.includes('<assembly ') && trimmed.includes('passed='))) return 'xunit';
@@ -214,10 +320,10 @@ export function detectFormat(text) {
     if (Array.isArray(data.outcomes)) return 'cargo-mutants';
     if (data.metrics && (data.root_group || data.metrics.http_req_duration)) return 'k6';
   }
-  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress, k6, nunit, xunit, rspec, pit, cargo-mutants, go-mutesting, pa11y or dredd.');
+  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress, k6, nunit, xunit, rspec, pit, cargo-mutants, go-mutesting, pa11y, dredd, lcov, cobertura or jacoco.');
 }
 
-const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6', 'nunit', 'xunit', 'rspec', 'pit', 'cargo-mutants', 'go-mutesting', 'pa11y', 'dredd']);
+const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6', 'nunit', 'xunit', 'rspec', 'pit', 'cargo-mutants', 'go-mutesting', 'pa11y', 'dredd', 'lcov', 'cobertura', 'jacoco']);
 
 export function ingestText(text, format = 'auto') {
   if (!FORMATS.has(format)) throw new Error(`Unsupported format: ${format}`);
@@ -230,6 +336,9 @@ export function ingestText(text, format = 'auto') {
   if (kind === 'nunit') return nunit(text);
   if (kind === 'xunit') return xunit(text);
   if (kind === 'pit') return pit(text);
+  if (kind === 'lcov') return lcov(text);
+  if (kind === 'cobertura') return cobertura(text);
+  if (kind === 'jacoco') return jacoco(text);
   if (kind === 'go-mutesting') return goMutesting(text);
   const data = JSON.parse(text);
   if (kind === 'pa11y') return pa11y(data);
