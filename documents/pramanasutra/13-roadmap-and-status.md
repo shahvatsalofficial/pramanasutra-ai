@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.5.7. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.6.0. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.6.0
+
+Evidence schema `1.1.0` is accepted next to `1.0.0`. Ingest reads lcov, Cobertura, and JaCoCo into covered and missed counts plus line and branch percents. Policy can require those percents, a mutation score, and section minimums. A retried pass can block under `blockOnFlakyPass`. Duration outliers stay inconclusive. `flaky`, skip age from `git blame`, a JS/TS import impact file, smell lines, and `openapi-diff` are offline. Survivor lines from Stryker and PIT appear in Markdown, HTML, and SARIF. Diff coverage is only a supplied percent. No Sigstore, no `verify --github`, no 20-repository precision figure, no 10-pull-request accuracy figure, no coverage-guided fuzzer. Policy `schemaVersion` stays `1.0.0`.
 
 ## Implemented in 0.5.7
 

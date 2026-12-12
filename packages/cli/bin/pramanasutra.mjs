@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { scanProject, evaluateGate } from '../lib/scanner.mjs';
+import { scanProject, evaluateGate, rankFlakyTests } from '../lib/scanner.mjs';
 import { loadPolicy } from '../lib/policy.mjs';
 import { loadEvidence, readRegular } from '../lib/evidence.mjs';
 import { ingestText } from '../lib/ingest.mjs';
+import { diffOpenapi } from '../lib/openapi.mjs';
 import { attestBytes, signEvidence, verifyAttestation } from '../lib/attest.mjs';
 import { passport, controlMap } from '../lib/passport.mjs';
 import { handleMcp } from '../lib/mcp.mjs';
 import { markdown, sarif, writeReports } from '../lib/report.mjs';
+import { writeImpactJson } from '../lib/impact.mjs';
 import { supportedIdes, listAgents, installSkills } from '../lib/installer.mjs';
 
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version; } catch { return 'unknown'; } })();
@@ -19,7 +21,9 @@ Usage:
   pramanasutra agents list [--json]
   pramanasutra scan --path <dir> [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low] [--lang <code>]
   pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
-  pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker|playwright|cypress|k6|nunit|xunit|rspec|pit|cargo-mutants|go-mutesting|pa11y|dredd]
+  pramanasutra flaky --path <dir> [--json]
+  pramanasutra openapi-diff --from <base.json> --to <head.json> [--out <diff.json>] [--json]
+  pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker|playwright|cypress|k6|nunit|xunit|rspec|pit|cargo-mutants|go-mutesting|pa11y|dredd|lcov|cobertura|jacoco]
   pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512 | --key <ed25519-private.pem>]
   pramanasutra verify --evidence <file> [--attestation <file>] [--pubkey <ed25519-public.pem>] [--json]
   pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>]
@@ -31,12 +35,15 @@ Usage:
 
 Exit codes: 0 READY_FOR_HUMAN_APPROVAL or a non-gate command; 1 invalid input/error; 2 NO_GO; 3 REVIEW_REQUIRED.
 ingest writes evidence JSON. It does not run tests. attest writes a local sha256, sha384, or sha512. It is not Sigstore. passport is unsigned. export is a control-name map, not a certification.
+flaky ranks tests from local .pramanasutra/history offline. It does not run tests or call a hosted flake service.
+openapi-diff compares two local OpenAPI JSON files. A removed path or method exits 2. It is not a full specification diff and it makes no network call.
 ask and mcp read a local report. They do not call a model or a CVE feed.
 Every scan and release-check writes report.md, report.html, report.json and report.sarif.json unless you pass --no-report.
+When --changed writes reports, impact.json is written beside them. A suggested test command may be printed; it is never executed.
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
 Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files, plus base...HEAD when --base or GITHUB_BASE_REF is set. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey']);
+const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to']);
 const HASHES = new Set(['sha256', 'sha384', 'sha512']);
 function assign(flags, key, value) {
   if (typeof value !== 'string' || value.length === 0 || value.length > 4096 || /[\0\r\n]/.test(value)) {
@@ -48,7 +55,7 @@ function assign(flags, key, value) {
   flags[key] = value;
 }
 const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed','--quiet']);
-const COMMANDS = ['version','doctor','agents','scan','release-check','verify','init','help','ingest','attest','passport','export','ask','mcp'];
+const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','init','help','ingest','attest','passport','export','ask','mcp'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
@@ -98,6 +105,25 @@ export function main(rawArgs=process.argv.slice(2)) {
       return obj.ok?0:1;
     }
     if(command==='agents' && words[1]==='list') {const value=listAgents(); emit(flags.json?value:value.map(s=>' - '+s).join('\n'));return 0;}
+    if(command==='flaky') {
+      if(!flags.path) throw new Error('Use flaky --path <existing directory>');
+      const ranked = rankFlakyTests(path.resolve(flags.path));
+      if (flags.json) emit({ product: 'PramanaSutra AI', offline: true, tests: ranked }, true);
+      else if (!ranked.length) console.log('No flaky tests in local .pramanasutra/history (need both pass and fail). Offline only.');
+      else {
+        console.log('Flaky tests from local .pramanasutra/history (offline; not executed):');
+        for (const row of ranked) console.log(`  score=${row.score} pass=${row.pass} fail=${row.fail} durationVar=${row.durationVariance} ${row.name}`);
+      }
+      return 0;
+    }
+    if(command==='openapi-diff') {
+      if(!flags.from || !flags.to) throw new Error('Use openapi-diff --from <base.json> --to <head.json>');
+      const readJson = (file) => JSON.parse(readRegular(file, 2_000_000, '--from and --to must be regular files (not symlinks)', 'OpenAPI file is too large').toString('utf8'));
+      const diff = diffOpenapi(readJson(flags.from), readJson(flags.to));
+      if (flags.out) fs.writeFileSync(flags.out, JSON.stringify({ schemaVersion: '1.1.0', openapi: diff }, null, 2));
+      emit(flags.json ? diff : `OpenAPI diff: added=${diff.added}, removed=${diff.removed}, changed=${diff.changed}. Removed paths or methods are breaking. Not a full specification diff.`, !!flags.json);
+      return diff.removed > 0 ? 2 : 0;
+    }
     if(command==='init') {
       if(!flags.ide || !flags.target) throw new Error('Use init --ide <name> --target <existing-directory>');
       const result=installSkills({ide:flags.ide,target:flags.target,force:!!flags.force});
@@ -171,7 +197,7 @@ export function main(rawArgs=process.argv.slice(2)) {
       if(evidence) {
         report.capabilities.testExecution='evidence-supplied';
         if (/ingest (axe|lighthouse)/.test(evidence.command)) report.capabilities.browser = 'evidence-supplied';
-        report.evidence={source:evidence.source,command:evidence.command,executedAt:evidence.executedAt,exitCode:evidence.exitCode,passed:evidence.passed,failed:evidence.failed,skipped:evidence.skipped,environment:evidence.environment,commit:evidence.commit,github:evidence.github};
+        report.evidence={source:evidence.source,command:evidence.command,executedAt:evidence.executedAt,exitCode:evidence.exitCode,passed:evidence.passed,failed:evidence.failed,skipped:evidence.skipped,environment:evidence.environment,commit:evidence.commit,github:evidence.github,coverage:evidence.coverage,mutation:evidence.mutation,openapi:evidence.openapi};
       }
       if (command === 'passport' || command === 'export') {
         const doc = command === 'passport' ? passport(report, evidence) : controlMap(report);
@@ -189,11 +215,21 @@ export function main(rawArgs=process.argv.slice(2)) {
         }
       }
       const write = !flags['no-report'] && !(flags.json && !flags.out) && flags.format !== 'json';
-      const outputs = write ? writeReports(report, flags.out || 'pramanasutra-reports') : [];
+      const outDir = flags.out || 'pramanasutra-reports';
+      const outputs = write ? writeReports(report, outDir) : [];
+      if (write && flags.changed && report.impact) {
+        const impactFile = writeImpactJson(outDir, report.impact);
+        if (impactFile) outputs.push(impactFile);
+      }
       if (flags.json || flags.format === 'json') emit(report, true);
       else if (flags.format === 'sarif') console.log(JSON.stringify(sarif(report), null, 2));
       else if (flags.format === 'md') console.log(markdown(report));
-      else if (!flags.quiet) console.log(`PramanaSutra ${command}: ${report.inventory.fileCount} file(s), ${report.inventory.testFiles.length} test file(s), ${report.findings.length} finding(s). Gate: ${report.releaseGate.decision}. Tests executed by this tool: NO. Evidence: ${report.releaseGate.evidenceState}.\n${outputs.length?'Reports (Markdown, HTML, JSON, SARIF): '+outputs.join(', '):'Reports not written (--no-report or --json without --out).'}`);
+      else if (!flags.quiet) {
+        console.log(`PramanaSutra ${command}: ${report.inventory.fileCount} file(s), ${report.inventory.testFiles.length} test file(s), ${report.findings.length} finding(s). Gate: ${report.releaseGate.decision}. Tests executed by this tool: NO. Evidence: ${report.releaseGate.evidenceState}.\n${outputs.length?'Reports (Markdown, HTML, JSON, SARIF): '+outputs.join(', '):'Reports not written (--no-report or --json without --out).'}`);
+        if (flags.changed && report.impact?.suggestedCommand) {
+          console.log(`Suggested tests (not run): ${report.impact.suggestedCommand}`);
+        }
+      }
       return ({NO_GO:2,REVIEW_REQUIRED:3}[report.releaseGate.decision]??0);
     }
     throw new Error(`Unknown command: ${words.join(' ')}.${suggest(command)}`);

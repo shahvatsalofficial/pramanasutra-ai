@@ -5,6 +5,7 @@
   "blockOnFocusedTests": true,
   "allowAutomatedDeployment": false,
   "blockOnSkippedTests": false,
+  "blockOnFlakyPass": false,
   "requireCi": true,
   "requireLicense": true,
   "requireTests": true
