@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.6.0. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.7.0. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.7.0
+
+`ingest` reads local SARIF 2.1.0. Error results fail the evidence. Lighthouse writes `sections.lighthouse`. A duration list without `sections.p95` gets the nearest-rank 95th percentile. `schemas/evidence-1.1.0.schema.json` documents evidence 1.0.0 and 1.1.0. The loader in `evidence.mjs` is still the check that runs. Policy `schemaVersion` stays `1.0.0`. Still no Sigstore, no `verify --github`, no coverage-guided fuzzer, no 20-repository precision figure, and no 10-pull-request accuracy figure.
 
 ## Implemented in 0.6.0
 

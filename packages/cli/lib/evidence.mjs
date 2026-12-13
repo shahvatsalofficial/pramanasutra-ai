@@ -238,6 +238,13 @@ function validateOpenapi(raw, errors) {
   return openapi;
 }
 
+function percentile95(values) {
+  if (!values.length) return undefined;
+  const sorted = [...values].sort((a, b) => a - b);
+  const index = Math.ceil(0.95 * sorted.length) - 1;
+  return sorted[Math.max(0, index)];
+}
+
 function median(values) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -274,8 +281,16 @@ export function validateEvidence(data) {
   const coverage = validateCoverage(data.coverage, errors);
   const tests = validateTests(data.tests, errors);
   const mutation = validateMutation(data.mutation, errors);
-  const sections = validateSections(data.sections, errors);
+  let sections = validateSections(data.sections, errors);
   const openapi = validateOpenapi(data.openapi, errors);
+  if (!errors.length && tests !== undefined) {
+    const high = percentile95(tests.map((item) => item.durationMs).filter((value) => typeof value === 'number'));
+    if (high !== undefined) {
+      const derived = sections ? { ...sections } : {};
+      if (derived.p95 === undefined) derived.p95 = high;
+      sections = derived;
+    }
+  }
   if (errors.length) throw new Error(`Invalid evidence: ${errors.join('; ')}`);
   const out = {
     schemaVersion: data.schemaVersion, source: data.source, command: data.command, executedAt: data.executedAt,

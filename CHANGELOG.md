@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 - 2026-12-13
+
+### Added
+- `ingest` reads a local SARIF 2.1.0 file. Error-level results are the failed count. Warning-level results are `sections.sarifWarnings`. A missing level counts as a warning. Note-level results are ignored. The file is not uploaded.
+- Lighthouse ingest also sets `sections.lighthouse` to the same 0–100 performance score as `sections.performance`.
+- When evidence has `tests[].durationMs` and no `sections.p95`, the loader sets `sections.p95` to the nearest-rank 95th percentile. A supplied `sections.p95` is kept. `minSections` can floor `p95` or `lighthouse`.
+- `schemas/evidence-1.1.0.schema.json` documents the object `loadEvidence` returns. The running check is still `evidence.mjs`. The schema file is not executed. Policy `schemaVersion` stays `1.0.0`.
+
+### Not claimed
+- Diff coverage is still a percent already in the evidence file. There is no coverage-guided fuzzer, no 7-ecosystem sample CI, and no public-sample corpus beyond the unit fixtures. There is no precision number for 20 repositories and no 80% number for 10 pull requests. Buildkite, Datadog, and GitHub Actions history are not imported. Sigstore keyless, `verify --github`, and GitHub artifact attestations are not in the CLI. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.6.0 - 2026-12-12
 
 ### Added

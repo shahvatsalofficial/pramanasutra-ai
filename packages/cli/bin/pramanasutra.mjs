@@ -23,7 +23,7 @@ Usage:
   pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
   pramanasutra flaky --path <dir> [--json]
   pramanasutra openapi-diff --from <base.json> --to <head.json> [--out <diff.json>] [--json]
-  pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker|playwright|cypress|k6|nunit|xunit|rspec|pit|cargo-mutants|go-mutesting|pa11y|dredd|lcov|cobertura|jacoco]
+  pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker|playwright|cypress|k6|nunit|xunit|rspec|pit|cargo-mutants|go-mutesting|pa11y|dredd|lcov|cobertura|jacoco|sarif]
   pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512 | --key <ed25519-private.pem>]
   pramanasutra verify --evidence <file> [--attestation <file>] [--pubkey <ed25519-public.pem>] [--json]
   pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>]
@@ -34,7 +34,7 @@ Usage:
   pramanasutra help
 
 Exit codes: 0 READY_FOR_HUMAN_APPROVAL or a non-gate command; 1 invalid input/error; 2 NO_GO; 3 REVIEW_REQUIRED.
-ingest writes evidence JSON. It does not run tests. attest writes a local sha256, sha384, or sha512. It is not Sigstore. passport is unsigned. export is a control-name map, not a certification.
+ingest writes evidence JSON. It does not run tests. `ingest --format sarif` reads a local SARIF 2.1.0 file. An error-level result is a failure. It does not upload that file. attest writes a local sha256, sha384, or sha512. It is not Sigstore. passport is unsigned. export is a control-name map, not a certification.
 flaky ranks tests from local .pramanasutra/history offline. It does not run tests or call a hosted flake service.
 openapi-diff compares two local OpenAPI JSON files. A removed path or method exits 2. It is not a full specification diff and it makes no network call.
 ask and mcp read a local report. They do not call a model or a CVE feed.
