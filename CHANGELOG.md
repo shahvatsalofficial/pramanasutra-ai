@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.2 - 2026-12-14
+
+### Changed
+- `scripts/ci-gate.mjs` reads Node's TAP reporter on stdout through `ingestText`. It no longer matches the spec-reporter summary with a regular expression. If that report cannot be read, or the test process did not exit, it still refuses to invent counts. The evidence file stays schema `1.0.0`. `github.workflow` is still required before a GitHub object is stored.
+
+### Not claimed
+- This does not add a public-sample corpus, sample CI for seven ecosystems, or a coverage-guided fuzzer. There is no precision number for 20 repositories and no 80% number for 10 pull requests. The import graph is still JavaScript and TypeScript. Buildkite, Datadog, and GitHub Actions history are not imported. Sigstore and `verify --github` are not in the CLI. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.7.1 - 2026-12-13
 
 ### Fixed
