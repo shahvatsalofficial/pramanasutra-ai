@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.1 - 2026-12-13
+
+### Fixed
+- `release-check` passes the loaded policy into the scan. `maxSkipAgeDays` now applies to `SKIP_AGED` from git blame, not only to the evidence timestamp check. The default stays 30 days when no policy sets the key.
+
+### Added
+- `fixtures/smell-rules` is covered by a test for `EMPTY_TEST_BODY`, `SLEEP_WAIT`, `NETWORK_IN_UNIT`, `SWALLOW_CATCH`, `MOCK_UNDER_TEST`, and `RETRY_UNTIL_GREEN`.
+
+### Not claimed
+- This is not a precision study on 20 repositories. Buildkite, Datadog, and GitHub Actions history are still not imported. Sigstore is not in the CLI. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.7.0 - 2026-12-13
 
 ### Added
