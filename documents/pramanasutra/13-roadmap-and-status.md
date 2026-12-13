@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.7.0. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.7.1. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.7.1
+
+`release-check --policy` sends `maxSkipAgeDays` into skip aging. Without that key the scan still uses 30 days. The smell-rules fixture is asserted for the six smell rule ids. Still no 20-repository precision figure and no hosted history import.
 
 ## Implemented in 0.7.0
 

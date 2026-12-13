@@ -896,6 +896,35 @@ test('duration p95 is a section and a supplied p95 is kept', () => {
   assert.equal(kept.sections.p95, 4);
 });
 
+test('smell-rules fixture hits the remaining smell rule ids', () => {
+  const report = scanProject(path.join(root, 'fixtures', 'smell-rules'));
+  const ids = report.findings.map((item) => item.ruleId);
+  for (const ruleId of ['EMPTY_TEST_BODY', 'SLEEP_WAIT', 'NETWORK_IN_UNIT', 'SWALLOW_CATCH', 'MOCK_UNDER_TEST', 'RETRY_UNTIL_GREEN']) {
+    assert.equal(ids.includes(ruleId), true, ruleId);
+  }
+});
+
+test('release-check policy maxSkipAgeDays reaches SKIP_AGED', () => temp((folder) => {
+  put(folder, 'tests/old.test.js', 'test.skip("old", () => { expect(1).toBe(2); });\n');
+  put(folder, '.github/workflows/ci.yml', 'name: CI\n');
+  put(folder, 'LICENSE', 'MIT\n');
+  const git = (args, env = {}) => spawnSync('git', args, { cwd: folder, encoding: 'utf8', env: { ...process.env, ...env } });
+  assert.equal(git(['init']).status, 0);
+  assert.equal(git(['add', '.']).status, 0);
+  const commit = git(['-c', 'user.email=test@example.com', '-c', 'user.name=test', 'commit', '-m', 'old'], {
+    GIT_AUTHOR_DATE: '2020-01-01T00:00:00Z',
+    GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z'
+  });
+  assert.equal(commit.status, 0, commit.stderr);
+  put(folder, 'tight.json', JSON.stringify({ name: 'tight', maxSkipAgeDays: 1 }));
+  put(folder, 'wide.json', JSON.stringify({ name: 'wide', maxSkipAgeDays: 3650 }));
+  const tight = run(['release-check', '--path', folder, '--policy', path.join(folder, 'tight.json'), '--json']);
+  const wide = run(['release-check', '--path', folder, '--policy', path.join(folder, 'wide.json'), '--json']);
+  assert.equal(tight.status === 0 || tight.stdout.includes('SKIP_AGED'), true, tight.stderr);
+  assert.equal(JSON.parse(tight.stdout).findings.some((item) => item.ruleId === 'SKIP_AGED'), true, tight.stdout);
+  assert.equal(JSON.parse(wide.stdout).findings.some((item) => item.ruleId === 'SKIP_AGED'), false, wide.stdout);
+}));
+
 test('evidence schema file names the 1.1 contract', () => {
   const schema = JSON.parse(fs.readFileSync(path.join(root, 'schemas', 'evidence-1.1.0.schema.json'), 'utf8'));
   assert.equal(schema.$id, 'https://pramanasutra.dev/schema/evidence-1.1.0.json');

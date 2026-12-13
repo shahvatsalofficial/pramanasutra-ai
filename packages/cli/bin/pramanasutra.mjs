@@ -190,10 +190,11 @@ export function main(rawArgs=process.argv.slice(2)) {
         verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8')), pubkey);
         attestationOk = true;
       }
-      const report=scanProject(flags.path, { changed: !!flags.changed, base: flags.base || null });
+      const policy = command === 'scan' ? loadPolicy() : loadPolicy(flags.policy);
+      const report=scanProject(flags.path, { changed: !!flags.changed, base: flags.base || null, policy });
       if (flags.lang) report.locale = flags.lang;
       const evidence=flags.evidence && command!=='scan' ? loadEvidence(flags.evidence) : null;
-      report.releaseGate=evaluateGate(report,evidence,loadPolicy(flags.policy),{ attestationOk });
+      report.releaseGate=evaluateGate(report,evidence,policy,{ attestationOk });
       if(evidence) {
         report.capabilities.testExecution='evidence-supplied';
         if (/ingest (axe|lighthouse)/.test(evidence.command)) report.capabilities.browser = 'evidence-supplied';
