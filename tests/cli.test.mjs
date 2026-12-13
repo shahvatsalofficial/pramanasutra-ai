@@ -892,7 +892,9 @@ test('node tap reporter counts through ingest', () => temp((folder) => {
   assert.equal(evidence.passed, 1, ran.stdout);
   assert.equal(evidence.failed, 0);
   assert.equal(evidence.skipped, 1);
-  assert.equal(fs.readFileSync(path.join(root, 'scripts', 'ci-gate.mjs'), 'utf8').includes('lastCount'), false);
+  const gateSource = fs.readFileSync(path.join(root, 'scripts', 'ci-gate.mjs'), 'utf8');
+  assert.equal(gateSource.includes('lastCount'), false);
+  assert.equal(gateSource.includes('GITHUB_WORKFLOW'), true);
 }));
 
 test('duration p95 is a section and a supplied p95 is kept', () => {
