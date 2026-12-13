@@ -875,6 +875,26 @@ test('sarif ingest counts error results and lighthouse keeps a score section', (
   assert.throws(() => ingestText(JSON.stringify({ version: '2.1.0' }), 'sarif'), /runs array/);
 });
 
+test('node tap reporter counts through ingest', () => temp((folder) => {
+  put(folder, 'sample.test.mjs', [
+    'import test from "node:test";',
+    'import assert from "node:assert/strict";',
+    'test("passes", () => { assert.equal(1, 1); });',
+    'test("held", { skip: true }, () => {});'
+  ].join('\n'));
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('NODE_CHANNEL') || key.startsWith('NODE_TEST')) delete env[key];
+  }
+  const ran = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'sample.test.mjs'], { cwd: folder, encoding: 'utf8', env });
+  assert.equal(ran.status, 0, ran.stderr);
+  const evidence = ingestText(ran.stdout || '', 'tap');
+  assert.equal(evidence.passed, 1, ran.stdout);
+  assert.equal(evidence.failed, 0);
+  assert.equal(evidence.skipped, 1);
+  assert.equal(fs.readFileSync(path.join(root, 'scripts', 'ci-gate.mjs'), 'utf8').includes('lastCount'), false);
+}));
+
 test('duration p95 is a section and a supplied p95 is kept', () => {
   const derived = validateEvidence({
     schemaVersion: '1.1.0', source: 'local-executed', command: 'npm test', executedAt: '2026-12-13T00:00:00Z',

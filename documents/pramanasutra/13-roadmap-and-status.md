@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.7.1. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.7.2. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.7.2
+
+`scripts/ci-gate.mjs` reads the Node TAP reporter on stdout through `ingestText`. It no longer matches the spec-reporter summary with a regular expression. An unreadable report or a test process that did not exit still refuses to invent counts. Still no public-sample corpus, no seven-ecosystem sample CI, and no coverage-guided fuzzer.
 
 ## Implemented in 0.7.1
 
