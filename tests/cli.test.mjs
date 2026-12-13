@@ -814,6 +814,7 @@ test('ingest emits schemaVersion 1.1.0 and carries mutation/sections when availa
   const light = ingestText(JSON.stringify({ categories: { performance: { score: 0.9 } } }));
   assert.equal(light.schemaVersion, '1.1.0');
   assert.equal(light.sections.performance, 90);
+  assert.equal(light.sections.lighthouse, 90);
   const mut = ingestText(JSON.stringify({ mutants: [{ status: 'Killed' }, { status: 'Killed' }, { status: 'Survived' }] }));
   assert.equal(mut.mutation.killed, 2);
   assert.equal(mut.mutation.survived, 1);
@@ -860,5 +861,47 @@ test('maxSkipAgeDays marks aged skipped evidence inconclusive', () => {
   assert.equal(aged.state, 'inconclusive');
   const fresh = classifyEvidence(evidence, { now: Date.parse('2026-10-05T10:00:00Z'), testFiles: 1, maxSkipAgeDays: 14 });
   assert.equal(fresh.state, 'passing');
+});
+
+test('sarif ingest counts error results and lighthouse keeps a score section', () => {
+  const clean = ingestText(JSON.stringify({ version: '2.1.0', runs: [{ results: [{ level: 'warning' }, { level: 'note' }] }] }));
+  assert.equal(clean.command, 'ingest sarif');
+  assert.equal(clean.failed, 0);
+  assert.equal(clean.sections.sarifWarnings, 1);
+  assert.equal(clean.sections.sarifErrors, 0);
+  const bad = ingestText(JSON.stringify({ $schema: 'https://json.schemastore.org/sarif-2.1.0.json', version: '2.1.0', runs: [{ results: [{ level: 'error' }] }] }));
+  assert.equal(bad.failed, 1);
+  assert.equal(bad.exitCode, 1);
+  assert.throws(() => ingestText(JSON.stringify({ version: '2.1.0' }), 'sarif'), /runs array/);
+});
+
+test('duration p95 is a section and a supplied p95 is kept', () => {
+  const derived = validateEvidence({
+    schemaVersion: '1.1.0', source: 'local-executed', command: 'npm test', executedAt: '2026-12-13T00:00:00Z',
+    exitCode: 0, passed: 4, failed: 0,
+    tests: [
+      { name: 'a', status: 'pass', durationMs: 10 },
+      { name: 'b', status: 'pass', durationMs: 20 },
+      { name: 'c', status: 'pass', durationMs: 30 },
+      { name: 'd', status: 'pass', durationMs: 100 }
+    ]
+  });
+  assert.equal(derived.sections.p95, 100);
+  const kept = validateEvidence({
+    schemaVersion: '1.1.0', source: 'local-executed', command: 'npm test', executedAt: '2026-12-13T00:00:00Z',
+    exitCode: 0, passed: 1, failed: 0,
+    tests: [{ name: 'a', status: 'pass', durationMs: 10 }],
+    sections: { p95: 4 }
+  });
+  assert.equal(kept.sections.p95, 4);
+});
+
+test('evidence schema file names the 1.1 contract', () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(root, 'schemas', 'evidence-1.1.0.schema.json'), 'utf8'));
+  assert.equal(schema.$id, 'https://pramanasutra.dev/schema/evidence-1.1.0.json');
+  for (const key of ['schemaVersion', 'source', 'command', 'executedAt', 'exitCode', 'passed', 'failed']) {
+    assert.equal(schema.required.includes(key), true, key);
+  }
+  assert.deepEqual(schema.properties.schemaVersion.enum, ['1.0.0', '1.1.0']);
 });
 

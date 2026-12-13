@@ -86,7 +86,8 @@ function lighthouse(data) {
   const score = data.categories && data.categories.performance ? data.categories.performance.score : null;
   if (typeof score !== 'number') throw new Error('Lighthouse report has no performance score');
   const failed = score < 0.5 ? 1 : 0;
-  const sections = { performance: score * 100 };
+  const percent = score * 100;
+  const sections = { performance: percent, lighthouse: percent };
   return finish(failed ? 0 : 1, failed, 0, 'lighthouse', { sections });
 }
 
@@ -285,6 +286,27 @@ function pa11y(data) {
   return finish(errors ? 0 : 1, boundedCount(errors, 'pa11y'), 0, 'pa11y');
 }
 
+function sarifReport(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.runs)) throw new Error('SARIF report has no runs array');
+  let errors = 0;
+  let warnings = 0;
+  let seen = 0;
+  for (const run of data.runs) {
+    const results = run && Array.isArray(run.results) ? run.results : [];
+    for (const result of results) {
+      if (seen >= 10000) break;
+      seen += 1;
+      const level = result && typeof result.level === 'string' ? result.level : 'warning';
+      if (level === 'error') errors += 1;
+      else if (level === 'warning') warnings += 1;
+    }
+    if (seen >= 10000) break;
+  }
+  errors = boundedCount(errors, 'sarif');
+  warnings = boundedCount(warnings, 'sarif');
+  return finish(errors ? 0 : 1, errors, 0, 'sarif', { sections: { sarifErrors: errors, sarifWarnings: warnings } });
+}
+
 function dredd(data) {
   const stats = data.stats || {};
   const failed = boundedCount(stats.failures || 0, 'dredd') + boundedCount(stats.errors || 0, 'dredd');
@@ -306,6 +328,7 @@ export function detectFormat(text) {
   if (trimmed.includes('"Action"') && trimmed.includes('"Test"')) return 'go';
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     const data = JSON.parse(trimmed);
+    if (data && !Array.isArray(data) && Array.isArray(data.runs) && (data.version === '2.1.0' || (typeof data.$schema === 'string' && data.$schema.toLowerCase().includes('sarif')))) return 'sarif';
     if (data.numPassedTests !== undefined || data.numFailedTests !== undefined) return 'jest';
     if (data.stats && data.stats.expected !== undefined && data.stats.unexpected !== undefined) return 'playwright';
     if (data.stats && Array.isArray(data.results)) return 'cypress';
@@ -320,10 +343,10 @@ export function detectFormat(text) {
     if (Array.isArray(data.outcomes)) return 'cargo-mutants';
     if (data.metrics && (data.root_group || data.metrics.http_req_duration)) return 'k6';
   }
-  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress, k6, nunit, xunit, rspec, pit, cargo-mutants, go-mutesting, pa11y, dredd, lcov, cobertura or jacoco.');
+  throw new Error('Could not detect a supported report. Pass --format junit, trx, tap, jest, mocha, pytest, go, axe, lighthouse, stryker, playwright, cypress, k6, nunit, xunit, rspec, pit, cargo-mutants, go-mutesting, pa11y, dredd, lcov, cobertura, jacoco or sarif.');
 }
 
-const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6', 'nunit', 'xunit', 'rspec', 'pit', 'cargo-mutants', 'go-mutesting', 'pa11y', 'dredd', 'lcov', 'cobertura', 'jacoco']);
+const FORMATS = new Set(['auto', 'junit', 'trx', 'tap', 'jest', 'mocha', 'pytest', 'go', 'axe', 'lighthouse', 'stryker', 'playwright', 'cypress', 'k6', 'nunit', 'xunit', 'rspec', 'pit', 'cargo-mutants', 'go-mutesting', 'pa11y', 'dredd', 'lcov', 'cobertura', 'jacoco', 'sarif']);
 
 export function ingestText(text, format = 'auto') {
   if (!FORMATS.has(format)) throw new Error(`Unsupported format: ${format}`);
@@ -343,6 +366,7 @@ export function ingestText(text, format = 'auto') {
   const data = JSON.parse(text);
   if (kind === 'pa11y') return pa11y(data);
   if (kind === 'dredd') return dredd(data);
+  if (kind === 'sarif') return sarifReport(data);
   if (kind === 'rspec') return rspec(data);
   if (kind === 'cargo-mutants') return cargoMutants(data);
   if (kind === 'jest') return jest(data);

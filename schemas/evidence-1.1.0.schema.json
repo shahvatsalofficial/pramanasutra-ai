@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pramanasutra.dev/schema/evidence-1.1.0.json",
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Copyright (c) Vatsal Shah. Describes the object loadEvidence returns. The loader drops unknown top-level keys and rejects unknown nested keys. This file is not executed. Policy schemaVersion stays 1.0.0.",
+  "title": "PramanaSutra evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "source", "command", "executedAt", "exitCode", "passed", "failed"],
+  "properties": {
+    "schemaVersion": { "enum": ["1.0.0", "1.1.0"] },
+    "source": { "enum": ["local-executed", "ci-ingested", "external-unverified"] },
+    "command": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "executedAt": { "type": "string", "minLength": 1 },
+    "exitCode": { "type": "integer" },
+    "passed": { "type": "integer", "minimum": 0 },
+    "failed": { "type": "integer", "minimum": 0 },
+    "skipped": { "type": "integer", "minimum": 0 },
+    "environment": { "type": ["string", "null"], "maxLength": 200 },
+    "commit": { "type": ["string", "null"], "maxLength": 128 },
+    "github": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["repository", "sha", "runId", "workflow"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "sha": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "runId": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "workflow": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "linesPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "branchesPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "functionsPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "diffPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "format": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "status": { "enum": ["pass", "fail", "skip", "flaky"] },
+          "durationMs": { "type": "number", "minimum": 0 },
+          "retries": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "mutation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "killed": { "type": "integer", "minimum": 0 },
+        "survived": { "type": "integer", "minimum": 0 },
+        "score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "survivors": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "line"],
+            "properties": {
+              "file": { "type": "string", "minLength": 1, "maxLength": 500 },
+              "line": { "type": "integer", "minimum": 0 },
+              "mutator": { "type": "string", "maxLength": 200 }
+            }
+          }
+        }
+      }
+    },
+    "sections": {
+      "type": "object",
+      "maxProperties": 1000,
+      "additionalProperties": { "type": "number" },
+      "propertyNames": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
+    "openapi": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "added": { "type": "integer", "minimum": 0 },
+        "removed": { "type": "integer", "minimum": 0 },
+        "changed": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
