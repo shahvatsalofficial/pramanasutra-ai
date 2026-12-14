@@ -2,7 +2,7 @@
 
 <!-- summary: Static rules PramanaSutra AI 0.5.0 can emit, with severity, what the line looks like, a committed sample, and the misses to expect. -->
 
-Rules are regular expressions on a single line of a file already classified as a test. They are not ASTs. Confidence is `medium` unless noted. Status on a finding is `observed`, which means "the pattern matched", not "a test was executed".
+The six rules below are regular expressions on a single line of a file already classified as a test. Version 0.7.4 also has opt-in intel patterns (secrets, pipeline, database, cloud, agent files) in `packages/cli/lib/intel.mjs`. Those do not run unless you call the intel command or `release-check --intel`. A secret finding stores a hash, not the matched text. They are not ASTs. Confidence is `medium` unless noted. Status on a finding is `observed`, which means "the pattern matched", not "a test was executed".
 
 A line that is a string in the middle of other code does not match, because the pattern is anchored at the start of the line (after whitespace). A line that is only the declaration does match. That is why a fixture string inside `const fixture = 'test.only(...)'` is not a finding, and a real `test.only` line is.
 

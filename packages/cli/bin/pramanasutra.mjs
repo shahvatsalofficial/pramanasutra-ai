@@ -11,7 +11,8 @@ import { passport, controlMap } from '../lib/passport.mjs';
 import { handleMcp } from '../lib/mcp.mjs';
 import { markdown, sarif, writeReports } from '../lib/report.mjs';
 import { writeImpactJson } from '../lib/impact.mjs';
-import { supportedIdes, listAgents, installSkills } from '../lib/installer.mjs';
+import { supportedIdes, listAgents, installSkills, uninstallSkills } from '../lib/installer.mjs';
+import { assessIntel, briefDeltas, briefText, parseNpmLock, publishCheck, scanAgentTree, toCycloneDx, verifyIntelBundle } from '../lib/intel.mjs';
 
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version; } catch { return 'unknown'; } })();
 const HELP = `PramanaSutra AI v${VERSION} — evidence-first QA & release review (by Vatsal Shah)
@@ -30,20 +31,30 @@ Usage:
   pramanasutra export --path <dir> --out <map.json>
   pramanasutra ask --report <report.json> --question <text>
   pramanasutra mcp --report <report.json>
-  pramanasutra init --ide <${supportedIdes.join('|')}|all> --target <existing-dir> [--force]
+  pramanasutra intel verify --bundle <file> --attestation <file> --pubkey <pem> [--max-age <days>]
+  pramanasutra intel status --bundle <file> [--max-age <days>]
+  pramanasutra brief --inventory <previous.json> --bundle <file>
+  pramanasutra publish-check --path <dir>
+  pramanasutra agent-scan --path <dir> [--out <sarif.json>]
+  pramanasutra sbom --path <dir> --out <bom.json>
+  pramanasutra init --ide <${supportedIdes.join('|')}|all> --target <existing-dir> [--force] [--dry-run]
+  pramanasutra init --uninstall --target <existing-dir> [--force]
   pramanasutra help
 
 Exit codes: 0 READY_FOR_HUMAN_APPROVAL or a non-gate command; 1 invalid input/error; 2 NO_GO; 3 REVIEW_REQUIRED.
 ingest writes evidence JSON. It does not run tests. ingest --format sarif reads a local SARIF 2.1.0 file. An error-level result is a failure. It does not upload that file. attest writes a local sha256, sha384, or sha512. It is not Sigstore. passport is unsigned. export is a control-name map, not a certification.
 flaky ranks tests from local .pramanasutra/history offline. It does not run tests or call a hosted flake service.
 openapi-diff compares two local OpenAPI JSON files. A removed path or method exits 2. It is not a full specification diff and it makes no network call.
-ask and mcp read a local report. They do not call a model or a CVE feed.
+ask and mcp read a local report. They do not call a model or a CVE feed. The question text is not copied into the answer.
+intel verify checks a local Ed25519 signature on a bundle file. It does not download OSV, KEV, EPSS or endoflife.date. It is not Sigstore.
+release-check --intel applies a local bundle. Without --intel the gate does not require a bundle. A missing, stale, tampered or partial bundle is REVIEW_REQUIRED, not a silent pass.
+sbom writes CycloneDX 1.6 fields from package-lock.json. That is not an official schema validation.
 Every scan and release-check writes report.md, report.html, report.json and report.sarif.json unless you pass --no-report.
 When --changed writes reports, impact.json is written beside them. A suggested test command may be printed; it is never executed.
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
 Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files, plus base...HEAD when --base or GITHUB_BASE_REF is set. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to']);
+const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to','--bundle','--bundle-attestation','--inventory','--max-age']);
 const HASHES = new Set(['sha256', 'sha384', 'sha512']);
 function assign(flags, key, value) {
   if (typeof value !== 'string' || value.length === 0 || value.length > 4096 || /[\0\r\n]/.test(value)) {
@@ -54,8 +65,8 @@ function assign(flags, key, value) {
   if (key === 'base' && (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(value) || value.includes('..'))) throw new Error('--base must be a git ref such as main or origin/main');
   flags[key] = value;
 }
-const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed','--quiet']);
-const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','init','help','ingest','attest','passport','export','ask','mcp'];
+const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel']);
+const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
@@ -94,7 +105,7 @@ export function main(rawArgs=process.argv.slice(2)) {
     if (flags.hash && command !== 'attest') throw new Error('--hash applies to attest only');
     if (flags.key && command !== 'attest') throw new Error('--key applies to attest only');
     if (flags.key && flags.hash) throw new Error('--key and --hash cannot be combined');
-    if (flags.pubkey && command !== 'verify' && command !== 'release-check') throw new Error('--pubkey applies to verify and release-check only');
+    if (flags.pubkey && command !== 'verify' && command !== 'release-check' && !(command === 'intel' && words[1] === 'verify')) throw new Error('--pubkey applies to verify, release-check and intel verify only');
     const pubkey = flags.pubkey ? readRegular(flags.pubkey, 20_000, '--pubkey must be a regular file (not a symlink)').toString('utf8') : null;
     if(command==='help' || command==='--help' || command==='-h' || words.includes('--help') || words.includes('-h')) {console.log(HELP);return 0;}
     if(command==='version' || command==='--version' || command==='-v') {emit(flags.json?{product:'PramanaSutra AI',version:VERSION}:`PramanaSutra AI ${VERSION}`,!!flags.json);return 0;}
@@ -125,9 +136,15 @@ export function main(rawArgs=process.argv.slice(2)) {
       return diff.removed > 0 ? 2 : 0;
     }
     if(command==='init') {
-      if(!flags.ide || !flags.target) throw new Error('Use init --ide <name> --target <existing-directory>');
-      const result=installSkills({ide:flags.ide,target:flags.target,force:!!flags.force});
-      emit(flags.json?result:`Installed ${result.count} skill directories into ${result.targets.join(', ')}. No AI model called.`,!!flags.json);
+      if(!flags.target) throw new Error('Use init --ide <name> --target <existing-directory>');
+      if(flags.uninstall) {
+        const result=uninstallSkills({ide:flags.ide,target:flags.target,force:!!flags.force});
+        emit(flags.json?result:`Removed ${result.removed} installed file(s). Files you modified are kept unless --force.`,!!flags.json);
+        return 0;
+      }
+      if(!flags.ide) throw new Error('Use init --ide <name> --target <existing-directory>');
+      const result=installSkills({ide:flags.ide,target:flags.target,force:!!flags.force,dryRun:!!flags['dry-run']});
+      emit(flags.json?result:(result.dryRun?`Dry run: ${result.count} skill directories would be copied. Nothing written.`:`Installed ${result.count} skill directories into ${result.targets.join(', ')}. No AI model called.`),!!flags.json);
       return 0;
     }
     if(command==='verify') {
@@ -179,11 +196,70 @@ export function main(rawArgs=process.argv.slice(2)) {
       if (lines.length) console.log(lines.join('\n'));
       return 0;
     }
+    if(command==='intel' && words[1]==='verify') {
+      if(!flags.bundle || !flags.attestation || !pubkey) throw new Error('Use intel verify --bundle <file> --attestation <file> --pubkey <pem>');
+      const maxAge = flags['max-age'] ? Number(flags['max-age']) : 7;
+      if(!Number.isInteger(maxAge)) throw new Error('--max-age must be an integer from 1 to 3650');
+      const bytes = readRegular(flags.bundle, 5_000_000, '--bundle must be a regular file (not a symlink)', 'Bundle is too large');
+      const envelope = JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8'));
+      const checked = verifyIntelBundle(bytes, envelope, pubkey, new Date(), maxAge);
+      emit(flags.json ? checked : checked.reason, !!flags.json);
+      return checked.ok ? 0 : (checked.code === 'invalid' ? 1 : 2);
+    }
+    if(command==='intel' && words[1]==='status') {
+      if(!flags.bundle) throw new Error('Use intel status --bundle <file>');
+      const maxAge = flags['max-age'] ? Number(flags['max-age']) : 7;
+      if(!Number.isInteger(maxAge)) throw new Error('--max-age must be an integer from 1 to 3650');
+      const doc = JSON.parse(readRegular(flags.bundle, 5_000_000, '--bundle must be a regular file (not a symlink)', 'Bundle is too large').toString('utf8'));
+      const generated = new Date(doc.generatedAt);
+      if (Number.isNaN(generated.getTime())) throw new Error('generatedAt is not a date');
+      const ageDays = Math.round(((Date.now() - generated.getTime()) / 86400000) * 10) / 10;
+      const stale = !(ageDays >= 0 && ageDays <= maxAge);
+      const row = { generatedAt: doc.generatedAt, ageDays, stale, offline: true, signature: 'not checked by status' };
+      emit(flags.json ? row : `Bundle date ${doc.generatedAt}. Age ${ageDays} days. ${stale ? 'Stale.' : 'Inside the age limit.'} Signature is not checked by status. No network call.`, !!flags.json);
+      return stale ? 2 : 0;
+    }
+    if(command==='brief') {
+      if(!flags.inventory || !flags.bundle) throw new Error('Use brief --inventory <previous.json> --bundle <file>');
+      const previous = JSON.parse(readRegular(flags.inventory, 5_000_000, '--inventory must be a regular file (not a symlink)', 'Inventory is too large').toString('utf8'));
+      const next = JSON.parse(readRegular(flags.bundle, 5_000_000, '--bundle must be a regular file (not a symlink)', 'Bundle is too large').toString('utf8'));
+      console.log(briefText(briefDeltas(previous, next)));
+      return 0;
+    }
+    if(command==='publish-check') {
+      if(!flags.path) throw new Error('Use publish-check --path <existing directory>');
+      const findings = publishCheck(path.resolve(flags.path));
+      if (flags.json) emit({ findings: findings.map((item) => ({ ruleId: item.ruleId, path: item.evidence.path })) }, true);
+      else console.log(findings.length ? findings.map((item) => `${item.ruleId} ${item.evidence.path}`).join('\n') : 'No packaged .env or secret-bearing source map.');
+      return findings.length ? 2 : 0;
+    }
+    if(command==='agent-scan') {
+      if(!flags.path) throw new Error('Use agent-scan --path <existing directory>');
+      const findings = scanAgentTree(path.resolve(flags.path));
+      const doc = sarif({ toolVersion: VERSION, findings });
+      if (flags.out) {
+        fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+        fs.writeFileSync(flags.out, JSON.stringify(doc, null, 2));
+      }
+      if (flags.json) emit({ findings: findings.map((item) => item.ruleId) }, true);
+      else console.log(findings.length ? findings.map((item) => `${item.ruleId} ${item.evidence.path}:${item.evidence.line || 0}`).join('\n') : 'No agent-instruction findings.');
+      return findings.length ? 2 : 0;
+    }
+    if(command==='sbom') {
+      if(!flags.path || !flags.out) throw new Error('Use sbom --path <dir> --out <bom.json>');
+      const lockPath = path.join(path.resolve(flags.path), 'package-lock.json');
+      const packages = parseNpmLock(readRegular(lockPath, 20_000_000, 'package-lock.json must be a regular file (not a symlink)', 'Lockfile is too large').toString('utf8'));
+      const bom = toCycloneDx(packages);
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(flags.out, JSON.stringify(bom, null, 2));
+      console.log(`Wrote ${flags.out}. components=${bom.components.length}. Structural CycloneDX 1.6 fields only. Not an official schema validation.`);
+      return 0;
+    }
     if(command==='scan' || command==='release-check' || command==='passport' || command==='export') {
       if(!flags.path) throw new Error(`Use ${command} --path <existing directory>`);
       if ((command === 'scan' || command === 'release-check') && flags.format && !['json', 'sarif', 'md'].includes(flags.format)) throw new Error('--format must be json, sarif, or md');
       if((command==='passport' || command==='export') && !flags.out) throw new Error(`Use ${command} --path <dir> --out <file>`);
-      if(command==='scan' && (flags.evidence||flags.policy||flags.attestation)) throw new Error('--evidence, --policy and --attestation apply to release-check only');
+      if(command==='scan' && (flags.evidence||flags.policy||flags.attestation||flags.intel||flags.bundle)) throw new Error('--evidence, --policy, --attestation, --intel and --bundle apply to release-check only');
       let attestationOk = false;
       if (flags.attestation) {
         if (command !== 'release-check' || !flags.evidence) throw new Error('--attestation applies to release-check and needs --evidence');
@@ -192,6 +268,33 @@ export function main(rawArgs=process.argv.slice(2)) {
       }
       const policy = command === 'scan' ? loadPolicy() : loadPolicy(flags.policy);
       const report=scanProject(flags.path, { changed: !!flags.changed, base: flags.base || null, policy });
+      if (command === 'release-check' && (flags.intel || flags.bundle)) {
+        const maxAge = flags['max-age'] ? Number(flags['max-age']) : (policy.intelMaxAgeDays || 7);
+        if (!Number.isInteger(maxAge)) throw new Error('--max-age must be an integer from 1 to 3650');
+        let bundleBytes = null;
+        let envelope = null;
+        if (flags.bundle) {
+          if (!flags['bundle-attestation'] || !pubkey) throw new Error('--bundle on release-check needs --bundle-attestation and --pubkey');
+          bundleBytes = readRegular(flags.bundle, 5_000_000, '--bundle must be a regular file (not a symlink)', 'Bundle is too large');
+          envelope = JSON.parse(readRegular(flags['bundle-attestation'], 100_000, '--bundle-attestation must be a regular file (not a symlink)').toString('utf8'));
+        }
+        const root = path.resolve(flags.path);
+        let packages = [];
+        let enginesNode = '';
+        const lockPath = path.join(root, 'package-lock.json');
+        if (fs.existsSync(lockPath) && !fs.lstatSync(lockPath).isSymbolicLink()) packages = parseNpmLock(readRegular(lockPath, 20_000_000, 'package-lock.json must be a regular file (not a symlink)', 'Lockfile is too large').toString('utf8'));
+        const pkgPath = path.join(root, 'package.json');
+        if (fs.existsSync(pkgPath) && !fs.lstatSync(pkgPath).isSymbolicLink()) {
+          try {
+            const pkg = JSON.parse(readRegular(pkgPath, 256_000, 'package.json must be a regular file', 'package.json is too large').toString('utf8'));
+            enginesNode = pkg.engines && typeof pkg.engines.node === 'string' ? pkg.engines.node : '';
+          } catch { enginesNode = ''; }
+        }
+        const intel = assessIntel({ bundleBytes, envelope, publicKeyPem: pubkey, now: new Date(), maxAgeDays: maxAge, packages, enginesNode });
+        report.findings.push(...intel.findings);
+        report.intel = intel.summary;
+        if (intel.summary.securityScan === 'local-bundle') report.capabilities.securityScan = 'local-bundle';
+      }
       if (flags.lang) report.locale = flags.lang;
       const evidence=flags.evidence && command!=='scan' ? loadEvidence(flags.evidence) : null;
       report.releaseGate=evaluateGate(report,evidence,policy,{ attestationOk });

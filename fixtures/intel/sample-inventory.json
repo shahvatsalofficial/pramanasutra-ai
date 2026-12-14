@@ -1,0 +1,5 @@
+{
+  "advisories": [
+    { "id": "FIX-OLD", "name": "fixture-old", "version": "1.0.0" }
+  ]
+}

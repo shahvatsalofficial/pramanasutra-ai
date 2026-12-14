@@ -1,0 +1,25 @@
+name: Weekly status
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Update the single weekly status issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Weekly PramanaSutra status"
+          number="$(gh issue list --state open --limit 50 --json number,title --jq '.[] | select(.title == "Weekly PramanaSutra status") | .number' | head -n 1)"
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" --body "Weekly check-in. This is the same tracking issue. No new issue was opened."
+          else
+            gh issue create --title "${title}" --body "One tracking issue for the weekly check. The workflow comments here instead of opening a new issue each Monday. Close this only when the written gaps are done."
+          fi

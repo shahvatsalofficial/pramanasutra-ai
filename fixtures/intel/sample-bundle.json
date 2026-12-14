@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-14T00:00:00.000Z",
+  "sources": [
+    { "name": "fixture", "license": "Apache-2.0", "url": "https://example.invalid/fixture" }
+  ],
+  "known": ["npm:fixture-old", "npm:fixture-new"],
+  "advisories": [
+    { "id": "FIX-OLD", "name": "fixture-old", "version": "1.0.0" },
+    { "id": "FIX-NEW", "name": "fixture-new", "version": "2.0.0" }
+  ],
+  "eol": []
+}

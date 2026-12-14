@@ -435,6 +435,7 @@ export function evaluateGate(report, evidence = null, policy = DEFAULT_POLICY, c
     if (policy.requireLicense && report.findings.some(f => f.ruleId === 'NO_LICENSE')) missing.push('No license file at root.');
     if (policy.name === 'strict' && evidence && evidence.github && !context.attestationOk) missing.push('Strict policy refuses a github object with no matching local attestation. That object can be typed by hand.');
     if (report.findings.some((item) => item.ruleId === 'PACKAGE_NO_TESTS')) missing.push('A workspace package has no detected tests.');
+    if (report.intel && report.intel.review && report.intel.reason) missing.push(report.intel.reason);
     if (missing.length) { decision = 'REVIEW_REQUIRED'; reasons.push(...missing); }
     else { decision = 'READY_FOR_HUMAN_APPROVAL'; reasons.push('All policy checks satisfied by supplied evidence and static inspection. A human must still approve and deploy.'); }
   }

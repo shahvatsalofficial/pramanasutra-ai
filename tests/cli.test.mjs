@@ -260,7 +260,7 @@ test('attest --key signs, verify --pubkey checks, and tampering or a wrong key f
   const tampered=run(['verify','--evidence',path.join(folder,'ev2.json'),'--attestation',att,'--pubkey',path.join(folder,'pub.pem')]);
   assert.equal(tampered.status,1);assert.match(tampered.stderr,/do not match the signed digest/);
   assert.match(run(['scan','--path',folder,'--key','x','--no-report']).stderr,/--key applies to attest only/);
-  assert.match(run(['scan','--path',folder,'--pubkey','x','--no-report']).stderr,/--pubkey applies to verify and release-check only/);
+  assert.match(run(['scan','--path',folder,'--pubkey','x','--no-report']).stderr,/--pubkey applies to verify, release-check and intel verify only/);
 }));
 test('scan rejects --evidence/--policy; they are release-check only',()=>temp(folder=>{
   cleanProject(folder);assert.equal(run(['scan','--path',folder,'--policy','x.json','--no-report']).status,1);

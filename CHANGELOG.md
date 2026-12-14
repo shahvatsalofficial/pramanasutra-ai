@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.4 - 2026-12-14
+
+### Added
+- Offline intel commands: `intel verify`, `intel status`, `brief`, `publish-check`, `agent-scan`, `sbom`, and opt-in `release-check --intel`. The signature is Ed25519 on a local file. It is not Sigstore. A missing, stale, tampered, or partial bundle is review, not a silent pass.
+- Author-written secret corpus: 100 secrets and 100 decoys, precision 1 and recall 1 in `tests/intel.test.mjs`. Not field accuracy. Findings store a SHA-256 of the match, not the value.
+- Pipeline probes for GitHub Actions, GitLab CI, Azure Pipelines, Jenkins, CircleCI, and Bitbucket. A before/after pin-and-permissions pair is tested. Twenty real workflow files in `fixtures/intel/real-workflows` were counted per rule on 2026-12-14. Every rule count on that set was 0. `PIPE_SCRIPT_INJECTION` counts only `run:` blocks, so a `github.event` use in `if:` or `env:` is not counted. That is a count, not a precision figure.
+- Database text rules for nine engine families, with a support matrix from the rule table. Cloud text rules cite a provider document and include a staging-versus-prod text diff. `init --dry-run` and `init --uninstall` (refuses a modified file unless `--force`).
+- `.github/workflows/intel-watch.yml` runs `brief` on the sample inventory. The schedule is daily. A scheduled run had not completed when 0.7.4 was cut.
+
+### Not claimed
+- No agreement with osv-scanner on 20 repositories. No 50-repository inventory. No spot-check that 50 products match endoflife.date. Lockfile parsing is npm `package-lock.json` only, exact version, not every ecosystem. CycloneDX output is structural fields, not an official schema validation. No Slack, Teams, or email delivery. MCP answers from a local report only. Claude Code, Cursor, and Codex were not smoke-tested as IDE hosts. No external person reproduced a benchmark batch. No 50-repository comparison with gitleaks, trivy, semgrep, or zizmor. Sigstore and `verify --github` are not in the CLI. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.7.3 - 2026-12-14
 
 ### Added
