@@ -41,6 +41,7 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: "22"
+    # zizmor: ignore[adhoc-packages] the caller selects one published x.y.z; npm is the install path
     - shell: bash
       env:
         PRAMANA_VERSION: ${{ inputs.version }}
@@ -79,7 +80,7 @@ runs:
           esac
         fi
         prefix="${RUNNER_TEMP}/pramanasutra-tool"
-        npm install --ignore-scripts --prefix "$prefix" "pramanasutra@${PRAMANA_VERSION}"
+        npm install --ignore-scripts --prefix "$prefix" "pramanasutra@${PRAMANA_VERSION}" # zizmor: ignore[adhoc-packages]
         bin="${prefix}/node_modules/pramanasutra/packages/cli/bin/pramanasutra.mjs"
         args=("$PRAMANA_COMMAND")
         case "$PRAMANA_COMMAND" in
