@@ -1,0 +1,1 @@
+resource "oci_core_security_list" "a" { source = "0.0.0.0/0" }

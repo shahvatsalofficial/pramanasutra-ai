@@ -1,0 +1,1 @@
+new aws.ec2.SecurityGroupRule("a", { cidrBlocks: ["0.0.0.0/0"] })

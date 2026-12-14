@@ -1,0 +1,1 @@
+resource "cloudflare_zone_settings_override" "a" { min_tls_version = "1.0" }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.5 - 2026-12-15
+
+### Added
+- `publish-check` reads a local `.tar` or `.tgz` as well as a directory. A packaged `.env` and a source map that matches a secret pattern fail the check. The matched value is not copied into the finding. An unreadable archive fails closed. Nothing is uploaded.
+- Cloud fixtures: one `bad.txt` and one `ok.txt` for each provider and IaC language under `fixtures/intel/cloud/`, plus `parity/staging.txt` and `parity/prod.txt`. Each cloud rule still cites an `https://` provider document.
+
+### Not claimed
+- The privacy note in the security chapter is an author review, not an independent audit. No agreement with osv-scanner on 20 repositories. No 50-repository inventory. No spot-check that 50 products match endoflife.date. Lockfile parsing is npm `package-lock.json` only, exact version, not every ecosystem. CycloneDX output is structural fields, not an official schema validation. The intel-watch schedule has not completed a cron run. No Slack, Teams, or email delivery. Claude Code, Cursor, and Codex were not smoke-tested as IDE hosts. No external person reproduced a benchmark batch. The intel ADR is not linked from ArchSutra or VigilSutra. Sigstore and `verify --github` are not in the CLI. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.7.4 - 2026-12-14
 
 ### Added

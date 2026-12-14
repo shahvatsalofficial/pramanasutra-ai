@@ -1,0 +1,1 @@
+resource "azurerm_network_security_rule" "a" { source_address_prefix = "*" }

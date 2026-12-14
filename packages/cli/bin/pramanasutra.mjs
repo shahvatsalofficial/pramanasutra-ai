@@ -34,7 +34,7 @@ Usage:
   pramanasutra intel verify --bundle <file> --attestation <file> --pubkey <pem> [--max-age <days>]
   pramanasutra intel status --bundle <file> [--max-age <days>]
   pramanasutra brief --inventory <previous.json> --bundle <file>
-  pramanasutra publish-check --path <dir>
+  pramanasutra publish-check --path <dir-or-tarball>
   pramanasutra agent-scan --path <dir> [--out <sarif.json>]
   pramanasutra sbom --path <dir> --out <bom.json>
   pramanasutra init --ide <${supportedIdes.join('|')}|all> --target <existing-dir> [--force] [--dry-run]
@@ -227,7 +227,7 @@ export function main(rawArgs=process.argv.slice(2)) {
       return 0;
     }
     if(command==='publish-check') {
-      if(!flags.path) throw new Error('Use publish-check --path <existing directory>');
+      if(!flags.path) throw new Error('Use publish-check --path <existing directory or .tar/.tgz>');
       const findings = publishCheck(path.resolve(flags.path));
       if (flags.json) emit({ findings: findings.map((item) => ({ ruleId: item.ruleId, path: item.evidence.path })) }, true);
       else console.log(findings.length ? findings.map((item) => `${item.ruleId} ${item.evidence.path}`).join('\n') : 'No packaged .env or secret-bearing source map.');
