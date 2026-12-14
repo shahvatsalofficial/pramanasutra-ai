@@ -1,0 +1,59 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS is a separate workflow. Hosted macOS runners have been cancelled
+        # while still queued (zero steps). That must not paint this required check red.
+        os: [ubuntu-latest, windows-latest]
+        node: ['20', '22', '24']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: node packages/cli/bin/pramanasutra.mjs doctor
+      - name: Release gate on this repo, using the test run as evidence
+        run: node scripts/ci-gate.mjs
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t pramanasutra:local .
+      - run: docker run --rm pramanasutra:local version
+  reusable:
+    uses: $/.github/workflows/reusable-pramanasutra.yml
+    with:
+      node-version: "22"
+      mode: doctor
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/pramanasutra
+        with:
+          version: "0.7.2"
+          command: release-check
+          path: fixtures/clean-project
+          evidence: fixtures/clean-project/evidence.json

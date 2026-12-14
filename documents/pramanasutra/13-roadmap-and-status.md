@@ -1,8 +1,14 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.7.3. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.7.4. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.7.4
+
+`intel verify` checks a local Ed25519 signature and bundle age. `release-check --intel` is opt-in. A missing, stale, tampered, or partial bundle is `REVIEW_REQUIRED`. Exact-version advisory match records `not-in-bundle` separately from `no-known-issue`. `brief` prints new advisory ids only. `publish-check` flags a packaged `.env` or a source map that matches a secret pattern, and the value is not copied. `agent-scan` flags 15 hostile patterns and writes SARIF. `init --dry-run` writes nothing. `init --uninstall` removes files whose SHA-256 still matches `.pramanasutra/installed.json`. Pipeline, database, and cloud rules are text patterns with provider links on the cloud rules. The secret corpus in `tests/intel.test.mjs` is 100 author-written secrets and 100 decoys, precision 1 and recall 1, and that is not field accuracy. Twenty real workflow files under `fixtures/intel/real-workflows` are counted per rule. That count is not a precision study.
+
+Still no osv-scanner agreement on 20 repositories, no inventory of 50 repositories, no endoflife.date spot-check of 50 products, no Sigstore, no `verify --github`, no Slack delivery, and no recorded smoke test in Claude Code, Cursor, and Codex. OpenSSF Gold is not earned. Scorecard is not 10.
 
 ## Implemented in 0.7.3
 

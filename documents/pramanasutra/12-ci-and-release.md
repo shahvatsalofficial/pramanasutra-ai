@@ -15,6 +15,7 @@
 | `.github/workflows/quality.yml` | `npm run quality`, coverage floor (lines 90, branches 70, functions 85), generated diagrams and site match their sources, `npm pack --dry-run` | None |
 | `.github/workflows/security.yml` | Dependency review on pull requests, gitleaks over history, zizmor over the workflows | None |
 | `.github/workflows/scorecard.yml` | OpenSSF Scorecard on `main` and weekly. It reports a score; it is not a gate and not a certification | None |
+| `.github/workflows/intel-watch.yml` | Daily `brief` on `fixtures/intel/sample-inventory.json`. Offline. No Slack post | None |
 | `.github/dependabot.yml` | Update PRs for Actions | None |
 
 `actions/checkout` and `actions/setup-node` are pinned to commit SHAs. Timeouts are 20 minutes. Concurrency cancels a superseded run on the same ref.
@@ -29,7 +30,7 @@ A separate `macos-14` workflow was tried on the 0.3.0 push. Run [42098256304](ht
 
 `scripts/ci-gate.mjs`:
 
-1. Runs `node --test --test-reporter=tap` on `tests/cli.test.mjs` and `tests/release-pack.test.mjs`.
+1. Runs `node --test --test-reporter=tap` on `tests/cli.test.mjs`, `tests/release-pack.test.mjs`, and `tests/intel.test.mjs`.
 2. Reads pass, fail, and skipped counts from that TAP report with `ingestText`.
 3. If it cannot read them, exits 1. It does not invent a passing evidence file.
 4. Writes a temporary evidence file with `source: ci-ingested` and those counts. When `GITHUB_REPOSITORY`, `GITHUB_SHA`, `GITHUB_RUN_ID` and `GITHUB_WORKFLOW` are all set, it also writes `github` with those four strings. The report then says `ci-environment`. That is not a signature. A checkout outside Actions omits `github`, and the report says `unbound`.
@@ -57,7 +58,7 @@ Exit 2 fails the step. Exit 3 also fails a step, because it is non-zero. If you 
 
 ```bash
 set +e
-npx --yes pramanasutra@0.7.3 release-check --path . --evidence evidence.json --out pramanasutra-reports
+npx --yes pramanasutra@0.7.4 release-check --path . --evidence evidence.json --out pramanasutra-reports
 code=$?
 set -e
 if [ "$code" -eq 2 ]; then exit 2; fi

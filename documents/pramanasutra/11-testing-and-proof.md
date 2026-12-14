@@ -20,6 +20,10 @@ node scripts/generate-proof.mjs
 
 The sample reports pin `generatedAt` to `2026-11-06T00:00:00.000Z` so a review is not a wall of timestamp noise. The test-results file is not pinned. It is the command output.
 
+## Intel corpus in 0.7.4
+
+`tests/intel.test.mjs` builds 100 secret-shaped lines and 100 decoys and records precision 1 and recall 1. That corpus is author-written. It is not field accuracy and it was not compared with gitleaks. The same file counts every pipeline rule on the 20 workflow copies in `fixtures/intel/real-workflows`. A count of zero is a count, not a claim that those files are safe.
+
 ## Captured unit run
 
 

@@ -37,6 +37,10 @@ export function loadPolicy(file) {
       if (Number.isInteger(value) && value > 0) policy.maxSkipAgeDays = value;
       else errors.push('maxSkipAgeDays must be a positive integer');
     }
+    else if (key === 'intelMaxAgeDays') {
+      if (Number.isInteger(value) && value >= 1 && value <= 3650) policy.intelMaxAgeDays = value;
+      else errors.push('intelMaxAgeDays must be an integer from 1 to 3650');
+    }
     else if (key === 'minSections') {
       if (!value || typeof value !== 'object' || Array.isArray(value)) errors.push('minSections must be an object of string to number');
       else {

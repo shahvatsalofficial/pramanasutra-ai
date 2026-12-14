@@ -8,6 +8,14 @@
 
 No. It reviews test hygiene and release evidence. Keep Jest, pytest, JUnit, Go test, Playwright or whatever you already run. PramanaSutra reads the result only when you pass an evidence file.
 
+### Does Intel phone home?
+
+No. `intel verify`, `intel status`, `brief`, `agent-scan`, `publish-check`, `sbom`, `scan`, and `release-check` do not open a socket. There is no sync command and no Slack, Teams, or email sender. A bundle is a file you already have.
+
+### Does a cloud rule need cloud credentials?
+
+No. Cloud findings are text matches. They cite a provider document. They do not call AWS, Azure, GCP, Cloudflare, DigitalOcean, or Oracle.
+
 ### Does the scan send my code anywhere?
 
 No. The scan, the gate, the report writer and the skill installer do not open network connections. `npx` downloads the tool before it runs; that download is npm. After the process starts, the audit stays local.

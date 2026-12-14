@@ -1,0 +1,85 @@
+{
+  "note": "Copies of workflow files already in this workspace. Measurement corpus, not a precision study against labeled ground truth.",
+  "sources": [
+    {
+      "file": "01-ci.yml",
+      "from": "PramanaSutra-AI/.github/workflows/ci.yml"
+    },
+    {
+      "file": "02-codeql.yml",
+      "from": "PramanaSutra-AI/.github/workflows/codeql.yml"
+    },
+    {
+      "file": "03-publish.yml",
+      "from": "PramanaSutra-AI/.github/workflows/publish.yml"
+    },
+    {
+      "file": "04-quality.yml",
+      "from": "PramanaSutra-AI/.github/workflows/quality.yml"
+    },
+    {
+      "file": "05-reusable-pramanasutra.yml",
+      "from": "PramanaSutra-AI/.github/workflows/reusable-pramanasutra.yml"
+    },
+    {
+      "file": "06-scorecard.yml",
+      "from": "PramanaSutra-AI/.github/workflows/scorecard.yml"
+    },
+    {
+      "file": "07-security.yml",
+      "from": "PramanaSutra-AI/.github/workflows/security.yml"
+    },
+    {
+      "file": "08-weekly-status.yml",
+      "from": "PramanaSutra-AI/.github/workflows/weekly-status.yml"
+    },
+    {
+      "file": "09-archsutra-reusable.yml",
+      "from": "ArchSutra-AI/.github/workflows/archsutra-reusable.yml"
+    },
+    {
+      "file": "10-ci.yml",
+      "from": "ArchSutra-AI/.github/workflows/ci.yml"
+    },
+    {
+      "file": "11-codeql.yml",
+      "from": "ArchSutra-AI/.github/workflows/codeql.yml"
+    },
+    {
+      "file": "12-comparison.yml",
+      "from": "ArchSutra-AI/.github/workflows/comparison.yml"
+    },
+    {
+      "file": "13-pages.yml",
+      "from": "ArchSutra-AI/.github/workflows/pages.yml"
+    },
+    {
+      "file": "14-quality.yml",
+      "from": "ArchSutra-AI/.github/workflows/quality.yml"
+    },
+    {
+      "file": "15-release.yml",
+      "from": "ArchSutra-AI/.github/workflows/release.yml"
+    },
+    {
+      "file": "16-scorecard.yml",
+      "from": "ArchSutra-AI/.github/workflows/scorecard.yml"
+    },
+    {
+      "file": "17-security.yml",
+      "from": "ArchSutra-AI/.github/workflows/security.yml"
+    },
+    {
+      "file": "18-weekly-audit.yml",
+      "from": "ArchSutra-AI/.github/workflows/weekly-audit.yml"
+    },
+    {
+      "file": "19-ci.yml",
+      "from": "LocalSutra-AI/.github/workflows/ci.yml"
+    },
+    {
+      "file": "20-codeql.yml",
+      "from": "LocalSutra-AI/.github/workflows/codeql.yml"
+    }
+  ]
+}

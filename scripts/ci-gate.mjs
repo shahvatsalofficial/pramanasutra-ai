@@ -12,7 +12,7 @@ const env = { ...process.env };
 for (const key of Object.keys(env)) {
   if (key.startsWith('NODE_CHANNEL') || key.startsWith('NODE_TEST')) delete env[key];
 }
-const test = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'tests/cli.test.mjs', 'tests/release-pack.test.mjs'], { cwd: root, encoding: 'utf8', env });
+const test = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'tests/cli.test.mjs', 'tests/release-pack.test.mjs', 'tests/intel.test.mjs'], { cwd: root, encoding: 'utf8', env });
 process.stdout.write(test.stdout || '');
 process.stderr.write(test.stderr || '');
 const tap = test.stdout || '';
@@ -30,7 +30,7 @@ if (!parsed || test.status === null) {
   const evidence = {
     schemaVersion: '1.0.0',
     source: 'ci-ingested',
-    command: 'node --test --test-reporter=tap tests/cli.test.mjs tests/release-pack.test.mjs',
+    command: 'node --test --test-reporter=tap tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs',
     executedAt: new Date().toISOString(),
     exitCode: test.status,
     passed: parsed.passed,

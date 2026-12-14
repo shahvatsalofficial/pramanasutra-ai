@@ -2,7 +2,7 @@
 
 <!-- summary: Threat model, controls and residual risk for PramanaSutra AI. The CLI is local, read-only on the target, and not a vulnerability scanner. No independent security review has been done. -->
 
-PramanaSutra is not a SAST product, not a secret scanner, and not a penetration test. This page describes how the CLI and the skills are built to avoid a class of mistakes. It is not a claim that the software has been attacked by a third party and found clean. It has not had an independent security review.
+PramanaSutra is not a SAST product and not a penetration test. Secret checks are pattern matches. A match is not proof of a live credential, and the value is not written into the report. This page describes how the CLI and the skills are built to avoid a class of mistakes. It is not a claim that the software has been attacked by a third party and found clean. It has not had an independent security review.
 
 ## Assets
 
@@ -13,6 +13,22 @@ PramanaSutra is not a SAST product, not a secret scanner, and not a penetration 
 | The report | Repeats finding paths and the evidence fields. People forward it |
 | Skill text | Tells a model how to behave. A hostile edit changes the assistant's instructions |
 | The machine running the CLI | The process has the user's filesystem rights |
+
+## How Intel works
+
+```text
+local bundle file + your public key
+        |
+        v
+intel verify  -->  signature and age
+        |
+        +-- bad, missing, stale, partial --> REVIEW_REQUIRED
+        |
+        +-- ok --> exact version match against known[]
+                    not-in-bundle  is not  no-known-issue
+```
+
+`scan` and a normal `release-check` never open a socket. `intel verify` does not either. There is no command that downloads OSV, KEV, EPSS, or endoflife.date. Design notes: `docs/decisions/0001-intel-offline-boundary.md`. Cloud rules do not use cloud credentials. They match text and cite a provider document.
 
 ## What the CLI does not do
 

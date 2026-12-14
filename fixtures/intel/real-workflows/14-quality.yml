@@ -1,0 +1,135 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "11 1 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    name: Tests with a coverage floor
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Floors sit a few points under the measured values; raise them as coverage grows.
+      - run: node --test --experimental-test-coverage --test-coverage-include="dist/**" --test-coverage-lines=85 --test-coverage-branches=78 --test-coverage-functions=85
+      - run: npm run lint
+      - run: npm run repeat-build
+
+  package:
+    name: Install the packed package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm pack --pack-destination "$RUNNER_TEMP"
+      - name: Use it the way a user would
+        run: |
+          mkdir "$RUNNER_TEMP/user" && cd "$RUNNER_TEMP/user"
+          cp "$RUNNER_TEMP"/archsutra-ai-*.tgz ./pkg.tgz
+          node --input-type=module -e "import { createHash } from 'node:crypto'; import { readFileSync, writeFileSync } from 'node:fs'; const buf = readFileSync('pkg.tgz'); const integrity = 'sha512-' + createHash('sha512').update(buf).digest('base64'); writeFileSync('package.json', JSON.stringify({ name: 'user', version: '1.0.0', private: true, dependencies: { 'archsutra-ai': 'file:pkg.tgz' } })); const lock = { name: 'user', version: '1.0.0', lockfileVersion: 3, requires: true, packages: { '': { name: 'user', version: '1.0.0', dependencies: { 'archsutra-ai': 'file:pkg.tgz' } }, 'node_modules/archsutra-ai': { version: '0.3.0', resolved: 'file:pkg.tgz', integrity, license: 'Apache-2.0', bin: { archsutra: 'dist/cli.js', 'archsutra-ai': 'dist/cli.js' } } } }; writeFileSync('package-lock.json', JSON.stringify(lock));"
+          npm ci
+          mkdir app && echo 'const a = 1;' > app/a.js && echo '# app' > app/README.md
+          npx --no-install archsutra-ai --version
+          npx --no-install archsutra-ai audit app --fail-on high --strict
+          npx --no-install archsutra-ai baseline create app
+          npx --no-install archsutra-ai audit app --fail-on-new
+          echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | npx --no-install archsutra-ai mcp --root app | grep -q '"name":"archsutra"'
+
+  fuzz:
+    name: Fuzz the parsers of untrusted text
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Pull requests use fixed seeds so a result can be reproduced; the nightly run explores new ones.
+      - name: Fuzz
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = schedule ]; then node scripts/fuzz.mjs 40000; else node scripts/fuzz.mjs 5000 1 && node scripts/fuzz.mjs 5000 12345; fi
+
+  airgap:
+    name: Air-gapped audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Network namespace. --offline also refuses a socket if this process tries to open one.
+      # macOS is not in this job. Ubuntu and Windows CI stay as they are.
+      - name: Audit with no network
+        run: sudo unshare --net "$(command -v node)" dist/cli.js audit . --offline --fail-on high
+
+  mutation:
+    name: Mutation score floor
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run mutation
+
+  canary:
+    name: Canary list and broken-rule self-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run canary
