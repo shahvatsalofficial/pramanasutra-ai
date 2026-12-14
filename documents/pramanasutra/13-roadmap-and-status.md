@@ -1,8 +1,14 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.7.4. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.7.5. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.7.5
+
+`publish-check` reads a local directory or a local `.tar` / `.tgz`. A `.env` entry and a source map that matches a secret pattern are high findings. The value is not stored. A checksum failure, a bad gzip stream, or a missing archive file is also a high finding, so a broken package is not a silent pass. `fixtures/intel/cloud/<provider>/<iac>/` has a bad file and an ok file for every cloud rule. `fixtures/intel/cloud/parity/` is the two-environment sample.
+
+Still no osv-scanner agreement on 20 repositories, no inventory of 50 repositories, no endoflife.date spot-check of 50 products, no Sigstore, no `verify --github`, no completed nightly cron run, no Slack delivery, and no recorded smoke test in Claude Code, Cursor, and Codex. The intel ADR is not linked from ArchSutra or VigilSutra. OpenSSF Gold is not earned. Scorecard is not 10.
 
 ## Implemented in 0.7.4
 

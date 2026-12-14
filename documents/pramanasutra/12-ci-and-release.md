@@ -58,7 +58,7 @@ Exit 2 fails the step. Exit 3 also fails a step, because it is non-zero. If you 
 
 ```bash
 set +e
-npx --yes pramanasutra@0.7.4 release-check --path . --evidence evidence.json --out pramanasutra-reports
+npx --yes pramanasutra@0.7.5 release-check --path . --evidence evidence.json --out pramanasutra-reports
 code=$?
 set -e
 if [ "$code" -eq 2 ]; then exit 2; fi

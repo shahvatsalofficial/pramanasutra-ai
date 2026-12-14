@@ -12,6 +12,10 @@ No. It reviews test hygiene and release evidence. Keep Jest, pytest, JUnit, Go t
 
 No. `intel verify`, `intel status`, `brief`, `agent-scan`, `publish-check`, `sbom`, `scan`, and `release-check` do not open a socket. There is no sync command and no Slack, Teams, or email sender. A bundle is a file you already have.
 
+### Does publish-check upload a tarball?
+
+No. `publish-check --path pack.tgz` reads that local file, unpacks it in memory, and prints finding ids and paths. The file is not sent anywhere.
+
 ### Does a cloud rule need cloud credentials?
 
 No. Cloud findings are text matches. They cite a provider document. They do not call AWS, Azure, GCP, Cloudflare, DigitalOcean, or Oracle.

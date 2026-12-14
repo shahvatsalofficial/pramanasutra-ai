@@ -19,7 +19,7 @@ import {
   AGENT_RULES, CLOUD_RULES, DATABASE_RULES, PIPELINE_RULES,
   assessIntel, briefDeltas, briefText, classifyPackage, databaseMatrix,
   environmentParity, findSecretsInLine, matchEol, measurePipelineDir,
-  parseNpmLock, publishCheck, scanAgent, scanAgentTree, scanCloud, scanDatabase,
+  packTarGz, parseNpmLock, publishCheck, scanAgent, scanAgentTree, scanCloud, scanDatabase,
   scanPipeline, scanSecrets, scoreSecretCorpus, toCycloneDx, verifyIntelBundle, vexForWaiver
 } from '../packages/cli/lib/intel.mjs';
 
@@ -174,6 +174,30 @@ test('publish-check fails a tree that contains .env or a secret in a source map'
   assert.equal(cli.status, 2);
 }));
 
+test('publish-check fails a tarball that contains .env and a secret in a source map', () => temp((folder) => {
+  const packed = packTarGz([
+    { name: '.env', text: `TOKEN=${EXAMPLE_KEY}\n` },
+    { name: 'dist/app.js.map', text: JSON.stringify({ sourcesContent: [EXAMPLE_KEY] }) },
+    { name: 'README.md', text: 'no secret here\n' }
+  ]);
+  const tarball = path.join(folder, 'pack.tgz');
+  fs.writeFileSync(tarball, packed);
+  const findings = publishCheck(tarball);
+  assert.ok(findings.some((item) => item.ruleId === 'PUBLISH_ENV'));
+  assert.ok(findings.some((item) => item.ruleId === 'PUBLISH_MAP_SECRET'));
+  assert.equal(JSON.stringify(findings).includes(EXAMPLE_KEY), false);
+  const clean = path.join(folder, 'clean.tgz');
+  fs.writeFileSync(clean, packTarGz([{ name: 'README.md', text: 'readme\n' }]));
+  assert.equal(publishCheck(clean).length, 0);
+  fs.writeFileSync(path.join(folder, 'broken.tar'), Buffer.alloc(512, 0x61));
+  assert.ok(publishCheck(path.join(folder, 'broken.tar')).some((item) => item.ruleId === 'PUBLISH_ARCHIVE'));
+  fs.writeFileSync(path.join(folder, 'nope.tgz'), Buffer.from('not gzip'));
+  assert.ok(publishCheck(path.join(folder, 'nope.tgz')).some((item) => item.ruleId === 'PUBLISH_ARCHIVE'));
+  assert.ok(publishCheck(path.join(folder, 'missing.tgz')).some((item) => item.ruleId === 'PUBLISH_ARCHIVE'));
+  const cli = run(['publish-check', '--path', tarball]);
+  assert.equal(cli.status, 2);
+}));
+
 test('every pipeline probe is detected, harden before/after flips, and 20 real files are measured', () => {
   const probes = [
     ['.github/workflows/unpinned.yml', 'uses: actions/checkout@v4\n', 'PIPE_UNPINNED'],
@@ -230,27 +254,39 @@ test('database matrix and cloud citations come from the rule tables', () => {
     assert.equal(scanDatabase('q.txt', good).some((item) => item.ruleId === id), false, id);
   }
   const clouds = [
-    ['CLOUD_AWS_OPEN', 'resource "aws_security_group" "a" { cidr_blocks = ["0.0.0.0/0"] }'],
-    ['CLOUD_AZURE_OPEN', 'resource "azurerm_network_security_rule" "a" { source_address_prefix = "*" }'],
-    ['CLOUD_GCP_OPEN', 'resource "google_compute_firewall" "a" { source_ranges = ["0.0.0.0/0"] }'],
-    ['CLOUD_DO_OPEN', 'resource "digitalocean_firewall" "a" { source_addresses = ["0.0.0.0/0"] }'],
-    ['CLOUD_OCI_OPEN', 'resource "oci_core_security_list" "a" { source = "0.0.0.0/0" }'],
-    ['CLOUD_CF_TLS', 'resource "cloudflare_zone_settings_override" "a" { min_tls_version = "1.0" }'],
-    ['CLOUD_CFN_OPEN', 'CidrIp: 0.0.0.0/0'],
-    ['CLOUD_BICEP_OPEN', "sourceAddressPrefix: '*'"],
-    ['CLOUD_PULUMI_OPEN', 'new aws.ec2.SecurityGroupRule("a", { cidrBlocks: ["0.0.0.0/0"] })'],
-    ['CLOUD_CDK_OPEN', 'Peer.anyIpv4()'],
-    ['CLOUD_HELM_HOST', 'hostNetwork: true'],
-    ['CLOUD_K8S_PRIV', 'privileged: true'],
-    ['CLOUD_SLS_STAR', 'Action: "*"\nResource: "*"']
+    ['CLOUD_AWS_OPEN', 'aws', 'terraform', 'resource "aws_security_group" "a" { cidr_blocks = ["0.0.0.0/0"] }', 'resource "aws_security_group" "a" { cidr_blocks = ["10.0.0.0/8"] }'],
+    ['CLOUD_AZURE_OPEN', 'azure', 'terraform', 'resource "azurerm_network_security_rule" "a" { source_address_prefix = "*" }', 'resource "azurerm_network_security_rule" "a" { source_address_prefix = "10.0.0.0/8" }'],
+    ['CLOUD_GCP_OPEN', 'gcp', 'terraform', 'resource "google_compute_firewall" "a" { source_ranges = ["0.0.0.0/0"] }', 'resource "google_compute_firewall" "a" { source_ranges = ["10.0.0.0/8"] }'],
+    ['CLOUD_DO_OPEN', 'digitalocean', 'terraform', 'resource "digitalocean_firewall" "a" { source_addresses = ["0.0.0.0/0"] }', 'resource "digitalocean_firewall" "a" { source_addresses = ["10.0.0.0/8"] }'],
+    ['CLOUD_OCI_OPEN', 'oracle', 'terraform', 'resource "oci_core_security_list" "a" { source = "0.0.0.0/0" }', 'resource "oci_core_security_list" "a" { source = "10.0.0.0/8" }'],
+    ['CLOUD_CF_TLS', 'cloudflare', 'terraform', 'resource "cloudflare_zone_settings_override" "a" { min_tls_version = "1.0" }', 'resource "cloudflare_zone_settings_override" "a" { min_tls_version = "1.2" }'],
+    ['CLOUD_CFN_OPEN', 'aws', 'cloudformation', 'CidrIp: 0.0.0.0/0', 'CidrIp: 10.0.0.0/8'],
+    ['CLOUD_BICEP_OPEN', 'azure', 'bicep', "sourceAddressPrefix: '*'", "sourceAddressPrefix: '10.0.0.0/8'"],
+    ['CLOUD_PULUMI_OPEN', 'aws', 'pulumi', 'new aws.ec2.SecurityGroupRule("a", { cidrBlocks: ["0.0.0.0/0"] })', 'new aws.ec2.SecurityGroupRule("a", { cidrBlocks: ["10.0.0.0/8"] })'],
+    ['CLOUD_CDK_OPEN', 'aws', 'cdk', 'Peer.anyIpv4()', "Peer.ipv4('10.0.0.0/8')"],
+    ['CLOUD_HELM_HOST', 'kubernetes', 'helm', 'hostNetwork: true', 'hostNetwork: false'],
+    ['CLOUD_K8S_PRIV', 'kubernetes', 'kubernetes', 'privileged: true', 'privileged: false'],
+    ['CLOUD_SLS_STAR', 'aws', 'serverless', 'Action: "*"\nResource: "*"', 'Action: "s3:GetObject"\nResource: "arn:aws:s3:::bucket/*"']
   ];
   assert.equal(clouds.length, CLOUD_RULES.length);
-  for (const [id, text] of clouds) {
-    const hit = scanCloud('main.tf', text).find((item) => item.ruleId === id);
+  for (const [id, provider, iac, bad, ok] of clouds) {
+    const rule = CLOUD_RULES.find((item) => item.id === id);
+    assert.equal(rule.provider, provider, id);
+    assert.equal(rule.iac, iac, id);
+    assert.match(rule.citation, /^https:\/\//);
+    const dir = path.join(root, 'fixtures', 'intel', 'cloud', provider, iac);
+    const badFile = fs.readFileSync(path.join(dir, 'bad.txt'), 'utf8');
+    const okFile = fs.readFileSync(path.join(dir, 'ok.txt'), 'utf8');
+    assert.equal(badFile.trim(), bad.trim(), id);
+    assert.equal(okFile.trim(), ok.trim(), id);
+    const hit = scanCloud('bad.txt', badFile).find((item) => item.ruleId === id);
     assert.ok(hit, id);
     assert.match(hit.recommendation, /https:\/\//);
+    assert.equal(scanCloud('ok.txt', okFile).some((item) => item.ruleId === id), false, id);
   }
-  const parity = environmentParity('resource "aws_security_group" "a" { cidr_blocks = ["10.0.0.0/8"] }', 'resource "aws_security_group" "a" { cidr_blocks = ["0.0.0.0/0"] }');
+  const staging = fs.readFileSync(path.join(root, 'fixtures', 'intel', 'cloud', 'parity', 'staging.txt'), 'utf8');
+  const prod = fs.readFileSync(path.join(root, 'fixtures', 'intel', 'cloud', 'parity', 'prod.txt'), 'utf8');
+  const parity = environmentParity(staging, prod);
   assert.ok(parity.some((item) => item.ruleId === 'ENV_PARITY'));
 });
 

@@ -60,6 +60,10 @@ intel verify  -->  signature and age
 
 The CLI does not phone home, does not have an analytics hook, and does not write a user id. Data stays in the process and in the output directory you chose.
 
+### publish-check privacy review (author, 2026-12-15)
+
+`publish-check` reads a directory, or a `.tar` / `.tgz`, from a path you pass. It does not upload the archive and it does not open a socket. A `.env` finding records the entry path only. A source-map finding records the path and, inside the shared finding helper, a hash of the rule and the path, not the matched token. The matched text is not a field on the finding. `tests/intel.test.mjs` asserts the token string is absent from `JSON.stringify` of those findings. This note is the change author's review. It is not an independent privacy audit.
+
 You can still leak data yourself:
 
 - The evidence file's `command`, `environment` and `commit` are copied into the report.

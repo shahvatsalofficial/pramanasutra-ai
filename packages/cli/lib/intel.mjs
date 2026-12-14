@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { verifySignedEvidence } from './attest.mjs';
 
 const BUNDLE_KEYS = new Set(['schemaVersion', 'generatedAt', 'sources', 'advisories', 'known', 'eol']);
@@ -284,7 +285,146 @@ export function scanSecrets(rel, text) {
   return findings;
 }
 
+const ARCHIVE_LIMIT = 8 * 1024 * 1024;
+
+function writeOctal(header, value, offset, length) {
+  const text = value.toString(8).padStart(length - 1, '0');
+  header.write(text, offset, 'ascii');
+  header[offset + length - 1] = 0;
+}
+
+function cString(buf) {
+  const zero = buf.indexOf(0);
+  return (zero === -1 ? buf : buf.subarray(0, zero)).toString('utf8');
+}
+
+function tarChecksumOk(header) {
+  const recorded = parseInt(header.subarray(148, 156).toString('utf8').replace(/\0/g, '').trim(), 8);
+  if (!Number.isFinite(recorded)) return false;
+  let sum = 0;
+  for (let i = 0; i < 512; i += 1) sum += (i >= 148 && i < 156) ? 32 : header[i];
+  return sum === recorded;
+}
+
+function tarOctal(header, offset, length) {
+  const raw = header.subarray(offset, offset + length).toString('utf8').replace(/\0/g, '').trim();
+  if (!/^[0-7]+$/.test(raw)) return Number.NaN;
+  return parseInt(raw, 8);
+}
+
+function tarName(header) {
+  const name = cString(header.subarray(0, 100));
+  const prefix = cString(header.subarray(345, 500));
+  return prefix ? `${prefix}/${name}` : name;
+}
+
+export function packTarGz(files) {
+  const chunks = [];
+  for (const file of files) {
+    const data = Buffer.from(file.text, 'utf8');
+    if (data.length > ARCHIVE_LIMIT) throw new Error('tar entry is too large');
+    const name = String(file.name).replace(/\\/g, '/');
+    if (name.length > 100 || name.includes('..')) throw new Error('tar name must be a short relative path');
+    const header = Buffer.alloc(512);
+    header.write(name, 0, 'utf8');
+    writeOctal(header, 0o644, 100, 8);
+    writeOctal(header, 0, 108, 8);
+    writeOctal(header, 0, 116, 8);
+    writeOctal(header, data.length, 124, 12);
+    writeOctal(header, 0, 136, 12);
+    header.write('        ', 148, 'ascii');
+    header[156] = 0x30;
+    header.write('ustar', 257, 'ascii');
+    header.write('00', 263, 'ascii');
+    let sum = 0;
+    for (const byte of header) sum += byte;
+    const checksum = sum.toString(8).padStart(6, '0');
+    header.write(checksum, 148, 'ascii');
+    header[154] = 0;
+    header[155] = 0x20;
+    chunks.push(header, data);
+    const pad = (512 - (data.length % 512)) % 512;
+    if (pad) chunks.push(Buffer.alloc(pad));
+  }
+  chunks.push(Buffer.alloc(1024));
+  return zlib.gzipSync(Buffer.concat(chunks));
+}
+
+function parseTar(bytes) {
+  if (bytes.length > ARCHIVE_LIMIT) return { error: 'Archive is larger than 8 MiB.' };
+  const entries = [];
+  let offset = 0;
+  let pendingName = null;
+  while (offset + 512 <= bytes.length && entries.length < 2000) {
+    const header = bytes.subarray(offset, offset + 512);
+    if (header[0] === 0 && header.every((byte) => byte === 0)) break;
+    if (!tarChecksumOk(header)) return { error: 'Tar checksum failed. The archive was not extracted.' };
+    const size = tarOctal(header, 124, 12);
+    if (!Number.isFinite(size) || size < 0 || size > ARCHIVE_LIMIT) return { error: 'Tar size is not a safe octal length.' };
+    const typeflag = String.fromCharCode(header[156]);
+    let name = tarName(header);
+    offset += 512;
+    if (offset + size > bytes.length) return { error: 'Tar entry is truncated.' };
+    const data = bytes.subarray(offset, offset + size);
+    offset += Math.ceil(size / 512) * 512;
+    if (typeflag === 'x' || typeflag === 'L') {
+      const text = data.toString('utf8').replace(/\0+$/, '');
+      const pax = /(?:^|\n)\d+ path=([^\n]*)/.exec(text);
+      pendingName = typeflag === 'L' ? text : (pax ? pax[1] : pendingName);
+      continue;
+    }
+    if (typeflag === 'g' || typeflag === '5' || typeflag === '2' || typeflag === '1') continue;
+    if (pendingName) {
+      name = pendingName;
+      pendingName = null;
+    }
+    entries.push({ name: name.replace(/\\/g, '/'), text: data.toString('utf8') });
+  }
+  return { entries };
+}
+
+function considerPackaged(findings, rel, text) {
+  const envFile = rel.endsWith('.env');
+  const sourceMap = rel.endsWith('.map');
+  if (envFile) {
+    findings.push(finding('PUBLISH_ENV', 'high', 'Packaged env file', 'A .env file is inside the package. Values are not copied.', { path: rel, line: null }, 'Exclude .env from the package. Rotate anything that was real.'));
+  }
+  if (sourceMap && findSecretsInLine(text).length) {
+    findings.push(finding('PUBLISH_MAP_SECRET', 'high', 'Source map contains a credential-shaped string', 'A packaged source map matched a secret pattern. The value is not copied.', { path: rel, line: null }, 'Stop publishing that map, or rebuild it without the secret, and rotate the credential.'));
+  }
+}
+
+function publishCheckArchive(file) {
+  let raw;
+  try { raw = fs.readFileSync(file); }
+  catch { return [finding('PUBLISH_ARCHIVE', 'high', 'Packaged archive could not be read', 'The path could not be read as a local file. Nothing was uploaded.', { path: 'archive', line: null }, 'Pass a local .tar or .tgz under 8 MiB.')]; }
+  if (raw.length > ARCHIVE_LIMIT) {
+    return [finding('PUBLISH_ARCHIVE', 'high', 'Packaged archive could not be read', 'The file is larger than 8 MiB. It was not unpacked.', { path: 'archive', line: null }, 'Pass a local .tar or .tgz under 8 MiB.')];
+  }
+  const lower = String(file).toLowerCase();
+  let bytes = raw;
+  if (lower.endsWith('.tgz') || lower.endsWith('.tar.gz')) {
+    try { bytes = zlib.gunzipSync(raw, { maxOutputLength: ARCHIVE_LIMIT }); }
+    catch { return [finding('PUBLISH_ARCHIVE', 'high', 'Packaged archive could not be read', 'gzip decode failed or the uncompressed size exceeded 8 MiB. Nothing was uploaded.', { path: 'archive', line: null }, 'Pass a gzip ustar archive under 8 MiB.')]; }
+  }
+  const parsed = parseTar(bytes);
+  if (parsed.error) {
+    return [finding('PUBLISH_ARCHIVE', 'high', 'Packaged archive could not be read', parsed.error, { path: 'archive', line: null }, 'Pass a ustar archive. This command does not upload it.')];
+  }
+  const findings = [];
+  for (const entry of parsed.entries) {
+    if (entry.name.split('/').includes('..') || entry.name.startsWith('/')) {
+      findings.push(finding('PUBLISH_ARCHIVE', 'high', 'Packaged archive could not be read', 'An entry name is absolute or uses a parent segment. It was not extracted.', { path: 'archive', line: null }, 'Rebuild the archive with relative names.'));
+      continue;
+    }
+    considerPackaged(findings, entry.name, entry.text);
+  }
+  return findings;
+}
+
 export function publishCheck(root) {
+  const lower = String(root).toLowerCase();
+  if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz') || lower.endsWith('.tar')) return publishCheckArchive(root);
   const findings = [];
   const stack = [root];
   let seen = 0;
@@ -308,12 +448,7 @@ export function publishCheck(root) {
       if (!envFile && !sourceMap) continue;
       let text = '';
       try { text = fs.readFileSync(full, 'utf8'); } catch { continue; }
-      if (envFile) {
-        findings.push(finding('PUBLISH_ENV', 'high', 'Packaged env file', 'A .env file is inside the packaged tree. Values are not copied.', { path: rel, line: null }, 'Exclude .env from the package. Rotate anything that was real.'));
-      }
-      if (sourceMap && findSecretsInLine(text).length) {
-        findings.push(finding('PUBLISH_MAP_SECRET', 'high', 'Source map contains a credential-shaped string', 'A packaged source map matched a secret pattern. The value is not copied.', { path: rel, line: null }, 'Stop publishing that map, or rebuild it without the secret, and rotate the credential.'));
-      }
+      considerPackaged(findings, rel, text);
     }
   }
   return findings;

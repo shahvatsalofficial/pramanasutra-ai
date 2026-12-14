@@ -1,8 +1,8 @@
 # Functional specification
 
-<!-- summary: Actors, use cases, functional requirements and acceptance criteria. The table was written for 0.3.7. Current release is 0.7.4. Planned work is marked planned and is not described as shipped. -->
+<!-- summary: Actors, use cases, functional requirements and acceptance criteria. The table was written for 0.3.7. Current release is 0.7.5. Planned work is marked planned and is not described as shipped. -->
 
-This specification's acceptance table was written for version 0.3.7. Those requirements still apply. Version 0.7.4 adds the findings and ingest formats named in [Roadmap and status](13-roadmap-and-status.md). The current release is 0.7.4. A requirement marked **planned** is not available. Tests that mention a requirement are named so a reader can find them in `tests/cli.test.mjs`.
+This specification's acceptance table was written for version 0.3.7. Those requirements still apply. Version 0.7.5 adds the findings and ingest formats named in [Roadmap and status](13-roadmap-and-status.md). The current release is 0.7.5. A requirement marked **planned** is not available. Tests that mention a requirement are named so a reader can find them in `tests/cli.test.mjs`.
 
 ## Actors
 
