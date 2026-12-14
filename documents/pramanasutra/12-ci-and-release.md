@@ -29,8 +29,8 @@ A separate `macos-14` workflow was tried on the 0.3.0 push. Run [42098256304](ht
 
 `scripts/ci-gate.mjs`:
 
-1. Runs `node --test --test-reporter=spec tests/cli.test.mjs`.
-2. Reads the last `pass` and `fail` counts from that output.
+1. Runs `node --test --test-reporter=tap` on `tests/cli.test.mjs` and `tests/release-pack.test.mjs`.
+2. Reads pass, fail, and skipped counts from that TAP report with `ingestText`.
 3. If it cannot read them, exits 1. It does not invent a passing evidence file.
 4. Writes a temporary evidence file with `source: ci-ingested` and those counts. When `GITHUB_REPOSITORY`, `GITHUB_SHA`, `GITHUB_RUN_ID` and `GITHUB_WORKFLOW` are all set, it also writes `github` with those four strings. The report then says `ci-environment`. That is not a signature. A checkout outside Actions omits `github`, and the report says `unbound`.
 5. Runs `release-check` on the repository root with that file.
@@ -40,23 +40,24 @@ Because `fixtures/` and `examples/sample-app/` contain intentional focused tests
 
 ## Use it on your repository
 
-Run your tests in the job you already trust. Then either:
+Copy `examples/workflows/pramanasutra.yml` to `.github/workflows/pramanasutra.yml`. That workflow checks out your repository and calls `.github/actions/pramanasutra`. The action installs one strict `x.y.z` version from npm with `--ignore-scripts`, then runs `doctor`, `scan`, `release-check`, or `ingest`. The install contacts the npm registry. The command does not, and it does not run your tests.
 
-- call your own small script that writes evidence from that output, the way `ci-gate.mjs` does, or
-- fail only when you are ready to maintain an evidence file
-
-Example pattern, after your tests have already run and you have written `evidence.json` honestly:
+`doctor` exits 0 when Node is new enough. `scan` and `release-check` exit 2 for `NO_GO` and 3 for `REVIEW_REQUIRED`. Without an evidence file you produced, the gate stays in review and the step fails. Pass `evidence` only for a file your own test job wrote. Do not point it at a fixture from this repository.
 
 ```yaml
-- name: PramanaSutra release check
-  run: npx github:shahvatsalofficial/pramanasutra-ai release-check --path . --evidence evidence.json --out pramanasutra-reports
+- uses: shahvatsalofficial/pramanasutra-ai/.github/actions/pramanasutra@v0.7.3
+  with:
+    version: "0.7.3"
+    command: release-check
+    path: .
+    evidence: evidence.json
 ```
 
 Exit 2 fails the step. Exit 3 also fails a step, because it is non-zero. If you want review to be a comment and only `NO_GO` to be red, branch on the status in the shell and upload `report.md` as an artifact either way:
 
 ```bash
 set +e
-npx github:shahvatsalofficial/pramanasutra-ai release-check --path . --evidence evidence.json --out pramanasutra-reports
+npx --yes pramanasutra@0.7.3 release-check --path . --evidence evidence.json --out pramanasutra-reports
 code=$?
 set -e
 if [ "$code" -eq 2 ]; then exit 2; fi
