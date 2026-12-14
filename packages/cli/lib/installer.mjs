@@ -22,6 +22,18 @@ function walkFiles(dir, out=[]) {
   return out;
 }
 function manifestPath(base) { return path.join(base, '.pramanasutra', 'installed.json'); }
+function readNoFollow(full) {
+  const flag = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+  let fd;
+  try { fd = fs.openSync(full, flag); }
+  catch (error) {
+    if (error.code === 'ENOENT') return null;
+    if (error.code === 'ELOOP') throw new Error(`Refusing symlink target path: ${full}`);
+    throw error;
+  }
+  try { return fs.readFileSync(fd); }
+  finally { fs.closeSync(fd); }
+}
 export function installSkills({ide,target,force=false,dryRun=false}) {
   if (!ide || !target) throw new Error('init requires --ide and --target');
   if (ide!=='all' && !(ide in ADAPTERS)) throw new Error(`Unsupported IDE: ${ide}. Choices: ${Object.keys(ADAPTERS).join(', ')}, all`);
@@ -74,17 +86,18 @@ export function uninstallSkills({ide,target,force=false}) {
   const base=path.resolve(target);
   if (!fs.existsSync(base) || !fs.lstatSync(base).isDirectory() || fs.lstatSync(base).isSymbolicLink()) throw new Error('--target must be an existing real directory');
   const manifest=manifestPath(base);
-  if (!fs.existsSync(manifest) || fs.lstatSync(manifest).isSymbolicLink()) throw new Error('No .pramanasutra/installed.json. Nothing to uninstall.');
-  const doc=JSON.parse(fs.readFileSync(manifest,'utf8'));
+  const manifestBytes=readNoFollow(manifest);
+  if (!manifestBytes) throw new Error('No .pramanasutra/installed.json. Nothing to uninstall.');
+  const doc=JSON.parse(manifestBytes.toString('utf8'));
   if (!doc || !Array.isArray(doc.files)) throw new Error('installed.json is not a file list.');
   const removed=[];
   for (const item of doc.files) {
     if (!item || typeof item.path!=='string' || item.path.includes('..') || item.path.startsWith('/') || item.path.includes('\\')) throw new Error('Unsafe installed.json path.');
     const full=path.resolve(base,item.path);
     if (full!==base && !full.startsWith(base+path.sep)) throw new Error('Unsafe installed.json path.');
-    if (!fs.existsSync(full)) continue;
-    if (fs.lstatSync(full).isSymbolicLink()) throw new Error(`Refusing symlink target path: ${full}`);
-    const current=createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+    const body=readNoFollow(full);
+    if (!body) continue;
+    const current=createHash('sha256').update(body).digest('hex');
     if (current!==item.sha256 && !force) throw new Error(`Refusing to remove a modified file: ${item.path}`);
     fs.rmSync(full,{force:true});
     removed.push(item.path);

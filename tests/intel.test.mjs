@@ -307,8 +307,9 @@ test('init dry-run writes nothing and uninstall refuses a modified file', () => 
   const installed = installSkills({ ide: 'cursor', target: folder });
   assert.ok(fs.existsSync(installed.manifest));
   const skill = path.join(folder, '.cursor', 'skills', 'pramanasutra-prime', 'SKILL.md');
-  assert.ok(fs.existsSync(skill));
+  const before = fs.readFileSync(skill, 'utf8');
   fs.appendFileSync(skill, '\nlocal edit\n');
+  assert.ok(fs.readFileSync(skill, 'utf8').length > before.length);
   assert.throws(() => uninstallSkills({ target: folder }), /modified file/);
   assert.ok(fs.existsSync(skill));
   const forced = uninstallSkills({ target: folder, force: true });

@@ -208,7 +208,7 @@ export function toCycloneDx(packages) {
     specVersion: '1.6',
     version: 1,
     components: packages.slice(0, 5000).map((pkg) => {
-      const scoped = pkg.name.startsWith('@') ? pkg.name.replace('/', '%2F').replace('@', '%40') : pkg.name;
+      const scoped = pkg.name.replaceAll('@', '%40').replaceAll('/', '%2F');
       return { type: 'library', name: pkg.name, version: pkg.version, purl: `pkg:npm/${scoped}@${pkg.version}` };
     })
   };
@@ -334,13 +334,20 @@ export function measurePipelineDir(dir) {
   const names = fs.readdirSync(dir).filter((name) => !name.startsWith('.')).sort();
   const counts = {};
   for (const rule of PIPELINE_RULES) counts[rule.id] = 0;
+  let files = 0;
   for (const name of names) {
     const full = path.join(dir, name);
-    if (!fs.statSync(full).isFile()) continue;
-    const hits = new Set(scanPipeline(name, fs.readFileSync(full, 'utf8')).map((item) => item.ruleId));
+    let text;
+    try { text = fs.readFileSync(full, 'utf8'); }
+    catch (error) {
+      if (error.code === 'EISDIR' || error.code === 'ENOENT' || error.code === 'EPERM') continue;
+      throw error;
+    }
+    files += 1;
+    const hits = new Set(scanPipeline(name, text).map((item) => item.ruleId));
     for (const id of hits) counts[id] += 1;
   }
-  return { files: names.filter((name) => fs.statSync(path.join(dir, name)).isFile()).length, counts };
+  return { files, counts };
 }
 
 export function scanDatabase(rel, text) {
