@@ -13,6 +13,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { signEvidence } from '../packages/cli/lib/attest.mjs';
 import { installSkills, uninstallSkills } from '../packages/cli/lib/installer.mjs';
 import { handleMcp } from '../packages/cli/lib/mcp.mjs';
+import { sarif } from '../packages/cli/lib/report.mjs';
 import { loadPolicy } from '../packages/cli/lib/policy.mjs';
 import {
   AGENT_RULES, CLOUD_RULES, DATABASE_RULES, PIPELINE_RULES,
@@ -220,7 +221,12 @@ test('database matrix and cloud citations come from the rule tables', () => {
   const families = new Set(databaseMatrix().map((item) => item.family));
   assert.equal(families.size, 9);
   for (const [id, bad, good] of pairs) {
-    assert.ok(scanDatabase('q.txt', bad).some((item) => item.ruleId === id), id);
+    const family = DATABASE_RULES.find((rule) => rule.id === id).family;
+    const badFile = fs.readFileSync(path.join(root, 'fixtures', 'intel', 'db', family, 'bad.txt'), 'utf8');
+    const okFile = fs.readFileSync(path.join(root, 'fixtures', 'intel', 'db', family, 'ok.txt'), 'utf8');
+    assert.equal(badFile.trim(), bad.trim(), family);
+    assert.ok(scanDatabase('q.txt', badFile).some((item) => item.ruleId === id), id);
+    assert.equal(scanDatabase('q.txt', okFile).some((item) => item.ruleId === id), false, id);
     assert.equal(scanDatabase('q.txt', good).some((item) => item.ruleId === id), false, id);
   }
   const clouds = [
@@ -269,8 +275,11 @@ test('fifteen agent patterns are found and shipped skills stay clean', () => {
   assert.equal(hostile.length, 15);
   assert.equal(AGENT_RULES.length, 15);
   const text = hostile.join('\n');
-  const hits = new Set(scanAgent('AGENTS.md', text).map((item) => item.ruleId));
+  const agentFindings = scanAgent('AGENTS.md', text);
+  const hits = new Set(agentFindings.map((item) => item.ruleId));
   for (const rule of AGENT_RULES) assert.ok(hits.has(rule.id), rule.id);
+  const sarifIds = new Set(sarif({ toolVersion: '0.7.4', findings: agentFindings }).runs[0].results.map((item) => item.ruleId));
+  for (const rule of AGENT_RULES) assert.ok(sarifIds.has(rule.id), `sarif ${rule.id}`);
   assert.equal(JSON.stringify(scanAgent('AGENTS.md', text)).includes('AKIAIOSFODNN7EXAMPLE'), false);
   assert.equal(scanAgent('README.md', text).length, 0);
   const self = scanAgentTree(path.join(root, '.agents', 'skills'));
