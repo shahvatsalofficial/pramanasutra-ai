@@ -42,7 +42,7 @@ for (const f of files) {
   if (/^(packages|scripts|tests)\/.*\.mjs$/.test(f)) {
     try { execFileSync(process.execPath, ['--check', f], { cwd: root, stdio: 'pipe' }); } catch { problems.push(`${f}: syntax error`); }
   }
-  if (/^\.github\/workflows\/.*\.yml$/.test(f)) {
+  if (/^\.github\/(workflows\/.*\.yml|actions\/.*\/action\.yml)$/.test(f)) {
     for (const [, ref] of read(f).matchAll(/^\s*(?:- )?uses:\s*([^\s#]+)/gm)) {
       if (!ref.startsWith('./') && !ref.startsWith('$/') && !/@[0-9a-f]{40}$/.test(ref)) problems.push(`${f}: pin ${ref} to a commit SHA`);
     }

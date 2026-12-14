@@ -1,0 +1,23 @@
+# Copy this file to .github/workflows/pramanasutra.yml in the repository you want checked.
+# Pin the action tag to the release you intend to run. The version input must already exist on npm.
+# doctor exits 0 when Node is new enough. It does not scan the repository.
+# scan and release-check exit 2 for NO_GO and 3 for REVIEW_REQUIRED. A missing evidence file stays in review, so that step fails until you pass evidence you produced yourself.
+name: PramanaSutra
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  pramanasutra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shahvatsalofficial/pramanasutra-ai/.github/actions/pramanasutra@v0.7.3
+        with:
+          version: "0.7.3"
+          command: doctor

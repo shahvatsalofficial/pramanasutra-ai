@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.3 - 2026-12-14
+
+### Added
+- `.github/actions/pramanasutra` installs one strict `x.y.z` of `pramanasutra` from npm and runs `doctor`, `scan`, `release-check`, or `ingest`. Copy `examples/workflows/pramanasutra.yml` into another repository. The install contacts the npm registry. The command does not, and it does not run that repository's tests.
+
+### Not claimed
+- This does not add a public-sample corpus, sample CI for seven ecosystems, or a coverage-guided fuzzer. There is no precision number for 20 repositories and no 80% number for 10 pull requests. The import graph is still JavaScript and TypeScript. Buildkite, Datadog, and GitHub Actions history are not imported. Sigstore and `verify --github` are not in the CLI. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.7.2 - 2026-12-14
 
 ### Changed

@@ -1,9 +1,6 @@
-# Weekly PramanaSutra example
-#
-# Copy this file to .github/workflows/pramanasutra-weekly.yml in the repository
-# you want to watch. It calls the reusable workflow. It does not open issues
-# from this product repository, because a cron here would file tickets against
-# PramanaSutra itself.
+# Copy examples/workflows/pramanasutra.yml for a pull-request check.
+# This weekly file is the same action on a schedule. It runs doctor only.
+# doctor does not scan the repository and does not invent evidence.
 name: PramanaSutra weekly example
 on:
   schedule:
@@ -13,7 +10,13 @@ permissions:
   contents: read
 jobs:
   weekly:
-    uses: shahvatsalofficial/pramanasutra-ai/.github/workflows/reusable-pramanasutra.yml@main
-    with:
-      node-version: "22"
-      mode: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shahvatsalofficial/pramanasutra-ai/.github/actions/pramanasutra@v0.7.3
+        with:
+          version: "0.7.3"
+          command: doctor

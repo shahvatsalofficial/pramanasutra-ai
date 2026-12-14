@@ -44,3 +44,16 @@ jobs:
     with:
       node-version: "22"
       mode: doctor
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/pramanasutra
+        with:
+          version: "0.7.2"
+          command: release-check
+          path: fixtures/clean-project
+          evidence: fixtures/clean-project/evidence.json

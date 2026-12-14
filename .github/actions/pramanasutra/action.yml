@@ -1,0 +1,102 @@
+name: PramanaSutra
+description: >-
+  Install one published pramanasutra version from npm and run one offline command.
+  The install reaches the npm registry. The command does not. It does not run the project's tests.
+inputs:
+  version:
+    description: Strict x.y.z version of the pramanasutra package on npm.
+    required: true
+    default: "0.7.3"
+  command:
+    description: doctor, scan, release-check, or ingest.
+    required: true
+    default: doctor
+  path:
+    description: Directory for scan and release-check.
+    required: false
+    default: "."
+  evidence:
+    description: Evidence JSON for release-check.
+    required: false
+    default: ""
+  policy:
+    description: Policy JSON for release-check.
+    required: false
+    default: ""
+  input:
+    description: Report file for ingest.
+    required: false
+    default: ""
+  out:
+    description: Output file for ingest.
+    required: false
+    default: ""
+  format:
+    description: Ingest format. Empty means auto.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "22"
+    - shell: bash
+      env:
+        PRAMANA_VERSION: ${{ inputs.version }}
+        PRAMANA_COMMAND: ${{ inputs.command }}
+        PRAMANA_PATH: ${{ inputs.path }}
+        PRAMANA_EVIDENCE: ${{ inputs.evidence }}
+        PRAMANA_POLICY: ${{ inputs.policy }}
+        PRAMANA_INPUT: ${{ inputs.input }}
+        PRAMANA_OUT: ${{ inputs.out }}
+        PRAMANA_FORMAT: ${{ inputs.format }}
+      run: | # zizmor: ignore[adhoc-packages] caller selects one published x.y.z
+        set -euo pipefail
+        case "$PRAMANA_COMMAND" in
+          doctor|scan|release-check|ingest) ;;
+          *) echo "command must be doctor, scan, release-check, or ingest" >&2; exit 1 ;;
+        esac
+        if ! printf '%s' "$PRAMANA_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          echo "version must be a strict x.y.z" >&2
+          exit 1
+        fi
+        check_path() {
+          case "$1" in
+            "" ) ;;
+            -* ) echo "paths must not start with a dash" >&2; exit 1 ;;
+            *[$'\n\r']* ) echo "paths must be one line" >&2; exit 1 ;;
+          esac
+        }
+        check_path "$PRAMANA_PATH"
+        check_path "$PRAMANA_EVIDENCE"
+        check_path "$PRAMANA_POLICY"
+        check_path "$PRAMANA_INPUT"
+        check_path "$PRAMANA_OUT"
+        if [ -n "$PRAMANA_FORMAT" ]; then
+          case "$PRAMANA_FORMAT" in
+            *[!A-Za-z0-9_-]* ) echo "format must be a single token" >&2; exit 1 ;;
+          esac
+        fi
+        prefix="${RUNNER_TEMP}/pramanasutra-tool"
+        npm install --ignore-scripts --prefix "$prefix" "pramanasutra@${PRAMANA_VERSION}"
+        bin="${prefix}/node_modules/pramanasutra/packages/cli/bin/pramanasutra.mjs"
+        args=("$PRAMANA_COMMAND")
+        case "$PRAMANA_COMMAND" in
+          scan|release-check)
+            args+=(--path "$PRAMANA_PATH")
+            ;;
+        esac
+        if [ "$PRAMANA_COMMAND" = "release-check" ]; then
+          if [ -n "$PRAMANA_EVIDENCE" ]; then args+=(--evidence "$PRAMANA_EVIDENCE"); fi
+          if [ -n "$PRAMANA_POLICY" ]; then args+=(--policy "$PRAMANA_POLICY"); fi
+        fi
+        if [ "$PRAMANA_COMMAND" = "ingest" ]; then
+          if [ -z "$PRAMANA_INPUT" ] || [ -z "$PRAMANA_OUT" ]; then
+            echo "ingest requires input and out" >&2
+            exit 1
+          fi
+          args+=(--input "$PRAMANA_INPUT" --out "$PRAMANA_OUT")
+          if [ -n "$PRAMANA_FORMAT" ]; then args+=(--format "$PRAMANA_FORMAT"); fi
+        fi
+        node "$bin" "${args[@]}"

@@ -1,8 +1,12 @@
 # Roadmap and status
 
-<!-- summary: Honest status of PramanaSutra AI 0.7.2. Implemented, planned, and explicitly not claimed. -->
+<!-- summary: Honest status of PramanaSutra AI 0.7.3. Implemented, planned, and explicitly not claimed. -->
 
 Status words mean only what they say. **Implemented** has a command or file and a test or a committed artifact. **Planned** is a directory, a sentence, or an intention. It does not run. **Not claimed** is something people might assume that this project refuses.
+
+## Implemented in 0.7.3
+
+`.github/actions/pramanasutra` installs one strict `x.y.z` from npm and runs `doctor`, `scan`, `release-check`, or `ingest`. `examples/workflows/pramanasutra.yml` is the file another repository copies. The install contacts the npm registry. The command does not, and it does not run that repository's tests. Still no public-sample corpus, no seven-ecosystem sample CI, and no coverage-guided fuzzer.
 
 ## Implemented in 0.7.2
 

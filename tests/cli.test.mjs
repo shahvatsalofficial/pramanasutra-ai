@@ -897,6 +897,18 @@ test('node tap reporter counts through ingest', () => temp((folder) => {
   assert.equal(gateSource.includes('GITHUB_WORKFLOW'), true);
 }));
 
+test('consumer action pins setup-node and allowlists commands', () => {
+  const source = fs.readFileSync(path.join(root, '.github', 'actions', 'pramanasutra', 'action.yml'), 'utf8');
+  assert.match(source, /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7\.2\.0/);
+  assert.equal(source.includes('npm install -g'), false);
+  assert.match(source, /npm install --ignore-scripts/);
+  assert.match(source, /run: \| # zizmor: ignore\[adhoc-packages\]/);
+  assert.match(source, /doctor\|scan\|release-check\|ingest/);
+  const example = fs.readFileSync(path.join(root, 'examples', 'workflows', 'pramanasutra.yml'), 'utf8');
+  assert.match(example, /shahvatsalofficial\/pramanasutra-ai\/\.github\/actions\/pramanasutra@v0\.7\.3/);
+  assert.match(example, /command: doctor/);
+});
+
 test('duration p95 is a section and a supplied p95 is kept', () => {
   const derived = validateEvidence({
     schemaVersion: '1.1.0', source: 'local-executed', command: 'npm test', executedAt: '2026-12-13T00:00:00Z',

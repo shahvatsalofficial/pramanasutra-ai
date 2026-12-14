@@ -25,7 +25,7 @@ PramanaSutra AI (from *pramana*, "valid proof") is an open-source **QA and relea
 
 > **No extra API key.** Skills use the IDE's own model. The CLI makes no network calls and has no telemetry.
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.7.2. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.7.3. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
 
 Version 0.5.3 flags a constant-to-itself assertion, a command that hides a failure, an expired local quarantine, a test name that both passed and failed in `.pramanasutra/history`, and a changed source file with no same-stem test. A stored baseline passed-count that drops by more than half stays in review unless strict policy blocks it. `ingest` also accepts Playwright, Cypress, k6, NUnit, xUnit, RSpec, PIT, cargo-mutants, go-mutesting, Pa11y, Dredd, lcov, Cobertura, JaCoCo, and SARIF 2.1.0 reports. Evidence may be schema 1.1.0. `schemas/evidence-1.1.0.schema.json` documents that object. A test duration list fills `sections.p95` when that key is absent. Policy `schemaVersion` stays 1.0.0. `flaky` ranks local history. `openapi-diff` compares two local OpenAPI files. None of that calls a network, uses Sigstore, or runs the target's tests.
 
@@ -40,6 +40,8 @@ The tool never runs your tests. It reads the project and reads the test results 
 ## Install
 
 Node.js 20 or newer.
+
+Any other repository can copy `examples/workflows/pramanasutra.yml`. The composite action installs one published `x.y.z` from npm and runs `doctor`, `scan`, `release-check`, or `ingest`. The install contacts the registry. The command stays offline and does not run that repository's tests. `scan` without evidence exits 3.
 
 ```bash
 npx pramanasutra release-check --path .
