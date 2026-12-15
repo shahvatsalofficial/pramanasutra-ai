@@ -45,6 +45,19 @@ export function topChangelogVersion(text) {
   return match ? match[1] : null;
 }
 
+/** True when the newest changelog section has a Breaking heading and the version is not X.0.0. */
+export function breakingWithoutMajor(text, version) {
+  if (topChangelogVersion(text) !== version) return false;
+  const parts = version.split('.');
+  if (parts.length >= 3 && parts[1] === '0' && parts[2].replace(/-.*/, '') === '0') return false;
+  const start = text.search(/^##\s+\[?v?\d+\.\d+\.\d+/m);
+  if (start < 0) return false;
+  const rest = text.slice(start);
+  const next = rest.slice(1).search(/\n##\s+/);
+  const section = next < 0 ? rest : rest.slice(0, next + 1);
+  return /^#{1,3}\s+breaking\b/im.test(section);
+}
+
 /**
  * Runs the hygiene checks. `entries` is the scanned file list (relative, forward slashes).
  * `env` is injectable for tests. Returns findings only. It never writes.
@@ -64,6 +77,9 @@ export function hygieneChecks(root, entries, { policy = {}, env = process.env } 
     if (env.GITHUB_REF_TYPE === 'tag' && typeof env.GITHUB_REF_NAME === 'string' && env.GITHUB_REF_NAME !== `v${version}` && env.GITHUB_REF_NAME !== version) {
       add('HYG_TAG_MISMATCH', 'Release tag does not match the package version', `This run is on tag ${env.GITHUB_REF_NAME.slice(0, 80)} and package.json is ${version}.`, 'package.json', 'Tag the commit with v<version>, or bump package.json first.');
     }
+    const nodeRange = pkg.engines && typeof pkg.engines.node === 'string' ? pkg.engines.node.trim() : '';
+    if (!nodeRange || nodeRange === '*' || /^(?:latest|current)$/i.test(nodeRange)) add('HYG_ENGINES_UNPINNED', 'Node engines range is missing or unpinned', 'package.json has no engines.node range, or the range is * . A release then has no recorded runtime.', 'package.json', 'Set engines.node to a range such as >=20.');
+    if (changelog && breakingWithoutMajor(changelog, version)) add('HYG_BREAKING_WITHOUT_MAJOR', 'Breaking changelog section without a major version', `The newest CHANGELOG section has a Breaking heading and package.json is ${version}, which is not X.0.0.`, 'CHANGELOG.md', 'Bump the major version, or move the note out of a Breaking heading.');
     const readme = set.has('README.md') ? readText(root, 'README.md') : null;
     if (readme && typeof pkg.name === 'string') {
       const re = new RegExp(`${pkg.name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}@(\\d+\\.\\d+\\.\\d+)\\b`, 'g');
@@ -96,6 +112,10 @@ export function hygieneChecks(root, entries, { policy = {}, env = process.env } 
     let inReadme = false;
     if (!hasPlan && set.has('README.md')) inReadme = /^#{1,4}\s+.*\brollback\b/im.test(readText(root, 'README.md') || '');
     if (!hasPlan && !inReadme) add('HYG_NO_ROLLBACK', 'No rollback plan found', 'No ROLLBACK*.md, runbook file, or README heading with the word rollback was found.', '.', 'Add a short ROLLBACK.md that says how to undo this release.');
+    const hasRunbook = entries.some((name) => /(?:^|\/)runbooks?[^/]*\.md$/i.test(name));
+    let runbookHeading = false;
+    if (!hasRunbook && set.has('README.md')) runbookHeading = /^#{1,4}\s+.*\brunbooks?\b/im.test(readText(root, 'README.md') || '');
+    if (!hasRunbook && !runbookHeading) add('HYG_NO_RUNBOOK', 'No runbook found', 'No RUNBOOK.md and no README heading with the word runbook was found.', '.', 'Add a short RUNBOOK.md with the command a person runs when the release is bad.');
   }
 
   const deps = pkg ? Object.keys({ ...(pkg.dependencies || {}) }) : [];

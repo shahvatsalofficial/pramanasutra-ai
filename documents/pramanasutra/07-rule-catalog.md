@@ -165,6 +165,8 @@ Run `pramanasutra explain <RULE_ID>` for the reason, the fix and the waiver line
 | `FOCUSED_TEST` | high | yes | A focused test (.only, fit, fdescribe) runs one case and drops the rest, so a green run proves little. |
 | `HIDDEN_UNICODE` | high | yes | A zero-width or direction character can hide text from a reviewer. |
 | `HIDES_FAILURE` | high | yes | A script or workflow forces success or allows a run with no tests. |
+| `HYG_BREAKING_WITHOUT_MAJOR` | medium | yes | The newest CHANGELOG section has a Breaking heading and the version is not a major bump. |
+| `HYG_ENGINES_UNPINNED` | medium | yes | package.json has no engines.node range, or the range is *. |
 | `HYG_FLAG_NO_REMOVAL` | medium | yes | A feature flag is read with no removal note in the file. |
 | `HYG_LICENSE_MISMATCH` | medium | yes | The LICENSE text does not look like the license package.json declares. |
 | `HYG_LOCK_STALE` | medium | yes | The lockfile root does not list the same dependency names as package.json. |
@@ -172,6 +174,7 @@ Run `pramanasutra explain <RULE_ID>` for the reason, the fix and the waiver line
 | `HYG_NO_HEALTH` | medium | yes | A service-shaped project has no health endpoint or probe. |
 | `HYG_NO_LOCKFILE` | medium | yes | Dependencies are declared and no lockfile is committed. |
 | `HYG_NO_ROLLBACK` | medium | yes | No rollback plan file or README heading was found. |
+| `HYG_NO_RUNBOOK` | medium | yes | No RUNBOOK.md and no README heading with the word runbook. |
 | `HYG_README_VERSION` | medium | yes | README pins an install version that is not the current version. |
 | `HYG_TAG_MISMATCH` | medium | yes | The release tag does not match package.json. |
 | `HYG_VERSION_CHANGELOG` | medium | yes | package.json version and the newest CHANGELOG heading disagree. |

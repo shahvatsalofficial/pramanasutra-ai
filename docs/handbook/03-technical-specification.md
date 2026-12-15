@@ -36,7 +36,7 @@
 | Limit | Value | When hit |
 |---|---|---|
 | Max depth | 22 | Scan marked partial |
-| Max files | 20,000 | Scan marked partial |
+| Max files | 50,000 | Scan marked partial |
 | Max test-file size read | 2,000,000 bytes | File skipped, reported in limitations |
 | Evidence file size | 1,000,000 bytes | Rejected |
 | Policy file size | 100,000 bytes | Rejected |

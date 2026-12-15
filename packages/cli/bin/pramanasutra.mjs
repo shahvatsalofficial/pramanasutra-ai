@@ -12,7 +12,7 @@ import { passport, controlMap, verifyPassport, diffPassports, badgeSvg, badgeEnd
 import { applyConfig, createBaseline, discoverConfig, proposeConfig } from '../lib/config.mjs';
 import { errorFooter, explain, nearRules, ruleCatalog } from '../lib/catalog.mjs';
 import { runDoctor } from '../lib/doctor.mjs';
-import { annotations, codeQuality, junit, stepSummary } from '../lib/formats.mjs';
+import { annotations, codeQuality, commentBody, junit, sonar, stepSummary } from '../lib/formats.mjs';
 import { commitSubjects, draftNotes } from '../lib/hygiene.mjs';
 import { compareRuns, compareText, listRuns, readRunFile, recordRun, trendOf } from '../lib/history.mjs';
 import { migrateDocument } from '../lib/migrate.mjs';
@@ -30,8 +30,8 @@ Usage:
   pramanasutra doctor [--json] [--path <dir>] [--policy <file>] [--evidence <file>]
   pramanasutra explain <RULE_ID|PS-E000> [--json]   (explain --list prints every rule id)
   pramanasutra agents list [--json]
-  pramanasutra scan --path <dir> [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github] [--fail-on critical|high|medium|low] [--lang <code>]
-  pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github] [--fail-on critical|high|medium|low]
+  pramanasutra scan --path <dir> [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github|sonar|comment] [--fail-on critical|high|medium|low] [--lang <code>]
+  pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github|sonar|comment] [--fail-on critical|high|medium|low]
   pramanasutra workspaces --path <dir> [--evidence <file>] [--policy <file>] [--changed] [--base <ref>] [--affected] [--out <dir>] [--json]
   pramanasutra config init --path <dir> [--out <file>] [--force]
   pramanasutra config show --path <dir> [--json]
@@ -395,7 +395,7 @@ export function main(rawArgs=process.argv.slice(2)) {
     }
     if(command==='scan' || command==='release-check' || command==='passport' || command==='export') {
       if(!flags.path) throw new Error(`Use ${command} --path <existing directory>`);
-      if ((command === 'scan' || command === 'release-check') && flags.format && !['json', 'sarif', 'md', 'junit', 'codequality', 'github'].includes(flags.format)) throw new Error('--format must be json, sarif, md, junit, codequality, or github');
+      if ((command === 'scan' || command === 'release-check') && flags.format && !['json', 'sarif', 'md', 'junit', 'codequality', 'github', 'sonar', 'comment'].includes(flags.format)) throw new Error('--format must be json, sarif, md, junit, codequality, github, sonar, or comment');
       if((command==='passport' || command==='export') && !flags.out) throw new Error(`Use ${command} --path <dir> --out <file>`);
       if(command==='scan' && (flags.evidence||flags.policy||flags.attestation||flags.intel||flags.bundle)) throw new Error('--evidence, --policy, --attestation, --intel and --bundle apply to release-check only');
       let attestationOk = false;
@@ -457,7 +457,12 @@ export function main(rawArgs=process.argv.slice(2)) {
           if (flags['approval-note'] && !flags.approver) throw new Error('--approval-note needs --approver');
           const approvals = flags.approver ? [{ name: flags.approver, ...(flags['approval-note'] ? { note: flags['approval-note'] } : {}), at: new Date().toISOString() }] : [];
           const key = flags.key ? readRegular(flags.key, 20_000, '--key must be a regular file (not a symlink)').toString('utf8') : null;
-          doc = passport(report, evidence, { approvals, lockfileSha256, rollbackPlan, key });
+          let sbomSha256 = null;
+          for (const rel of ['sbom.json', 'bom.json']) {
+            try { sbomSha256 = createHash('sha256').update(readRegular(path.join(root, rel), 20_000_000, 'SBOM must be a regular file')).digest('hex'); break; }
+            catch (e) { if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') throw e; }
+          }
+          doc = passport(report, evidence, { approvals, lockfileSha256, rollbackPlan, key, sbomSha256 });
         } else doc = controlMap(report);
         fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
         fs.writeFileSync(flags.out, JSON.stringify(doc, null, 2));
@@ -484,6 +489,7 @@ export function main(rawArgs=process.argv.slice(2)) {
       const outputs = write ? writeReports(report, outDir) : [];
       if (write && flags.format === 'junit') { fs.writeFileSync(path.join(outDir, 'report.junit.xml'), junit(report)); outputs.push(path.join(outDir, 'report.junit.xml')); }
       if (write && flags.format === 'codequality') { fs.writeFileSync(path.join(outDir, 'report.codequality.json'), JSON.stringify(codeQuality(report), null, 2)); outputs.push(path.join(outDir, 'report.codequality.json')); }
+      if (write && flags.format === 'sonar') { fs.writeFileSync(path.join(outDir, 'report.sonar.json'), JSON.stringify(sonar(report), null, 2)); outputs.push(path.join(outDir, 'report.sonar.json')); }
       if (flags.summary) {
         if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, stepSummary(report));
         else console.error('GITHUB_STEP_SUMMARY is not set, so no step summary was written.');
@@ -498,6 +504,8 @@ export function main(rawArgs=process.argv.slice(2)) {
       else if (flags.format === 'junit') console.log(junit(report));
       else if (flags.format === 'codequality') console.log(JSON.stringify(codeQuality(report), null, 2));
       else if (flags.format === 'github') console.log(annotations(report));
+      else if (flags.format === 'sonar') console.log(JSON.stringify(sonar(report), null, 2));
+      else if (flags.format === 'comment') console.log(commentBody(report));
       else if (!flags.quiet) {
         console.log(`PramanaSutra ${command}: ${report.inventory.fileCount} file(s), ${report.inventory.testFiles.length} test file(s), ${report.findings.length} finding(s). Gate: ${report.releaseGate.decision}. Tests executed by this tool: NO. Evidence: ${report.releaseGate.evidenceState}.\n${outputs.length?'Reports (Markdown, HTML, JSON, SARIF): '+outputs.join(', '):'Reports not written (--no-report or --json without --out).'}`);
         if (flags.changed && report.impact?.suggestedCommand) {

@@ -94,7 +94,7 @@ Fixed keys, accepted only at the safe value: `schemaVersion` must be `"1.0.0"` i
 | Limit | Value |
 |---|---|
 | Max depth | 22 |
-| Max files listed | 20,000 |
+| Max files listed | 50,000 |
 | Max test file read | 2,000,000 bytes |
 | Max evidence file | 1,000,000 bytes |
 | Max policy file | 100,000 bytes |

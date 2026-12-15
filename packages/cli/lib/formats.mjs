@@ -73,3 +73,28 @@ export function stepSummary(report) {
   lines.push('');
   return lines.join('\n');
 }
+
+const SONAR = { critical: 'BLOCKER', high: 'CRITICAL', medium: 'MAJOR', low: 'MINOR', info: 'INFO' };
+/** SonarQube generic issue import. One issue per finding, capped at 500. */
+export function sonar(report) {
+  return {
+    issues: report.findings.slice(0, 500).map((f) => ({
+      engineId: 'pramanasutra',
+      ruleId: f.ruleId,
+      severity: SONAR[f.severity] || 'INFO',
+      type: 'CODE_SMELL',
+      primaryLocation: {
+        message: String(f.title).slice(0, 500),
+        filePath: !f.evidence.path || f.evidence.path === '.' ? 'pramanasutra-repository-root' : f.evidence.path,
+        textRange: { startLine: f.evidence.line || 1 }
+      }
+    }))
+  };
+}
+
+/** Markdown body for one pull-request comment. Includes the trend when the report has one. */
+export function commentBody(report) {
+  const base = stepSummary(report);
+  if (!report.trend) return base;
+  return `${base}## Trend\n\nLast ${report.trend.runs} recorded run(s). Decision \`${report.trend.decision}\`. Findings \`${report.trend.findings}\`.\n`;
+}

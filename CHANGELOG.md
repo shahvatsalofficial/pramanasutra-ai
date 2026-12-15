@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.1 - 2026-12-16
+
+### Added
+- Hygiene rules `HYG_ENGINES_UNPINNED` (missing or `*` / `latest` / `current` `engines.node`), `HYG_BREAKING_WITHOUT_MAJOR` (a Breaking heading on a version that is not X.0.0), and `HYG_NO_RUNBOOK` (no `RUNBOOK.md` and no README heading that says runbook).
+- Workspace detection for Nx (`nx.json`), Turborepo (`turbo.json`), Bazel (`MODULE.bazel`, `WORKSPACE`, `WORKSPACE.bazel`) and .NET (`*.sln`). A nested `pramanasutra.config.json` supplies that package's policy.
+- Passport field `sbomSha256` when `sbom.json` or `bom.json` is a regular file beside the scan. The HTML view has a print stylesheet and says to print from the browser. No PDF file is written.
+- `--format sonar` (SonarQube generic issues, 500-issue cap) and `--format comment` (the pull-request comment body, including the trend when one exists). The composite Action accepts those formats, plus `comment` and `github-token`. A fork pull request is skipped.
+- Optional workflows: `docker.yml` builds `packaging/Dockerfile` and runs `doctor`; `code-scanning.yml` uploads this repository's SARIF; `pull-request-comment.yml` posts one comment. None is a required check.
+- The scanner lists up to 50,000 files. On 2026-12-16, `scripts/bench-workspaces.mjs 50000 50` scanned 49,951 synthetic files in 276,266 ms and gated 50 packages in 614 ms (Node v24.15.0, win32 x64). The generator writes 100 fewer source files than the cap, so the scanner did not drop files. One machine. Not a promise.
+
+### Changed
+- `package.json` sets `engines.node` to `>=20` and this repository adds `RUNBOOK.md`.
+- Example workflows pin the composite Action at `@v0.8.0`, which is the published release. They do not pin `@v0.8.1` until that version is on npm.
+
+### Not claimed
+- Homebrew, Scoop, winget and a single executable are not built and not verified. The npm names `pramanasutra-ai` and `@pramanasutra` are not reserved. Passports were not added to releases before v0.8.0. Approvals are still names typed by the operator. Signing is still a local hash or a supplied Ed25519 key, not Sigstore. There is no separate demo repository. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.8.0 - 2026-12-15
 
 ### Added

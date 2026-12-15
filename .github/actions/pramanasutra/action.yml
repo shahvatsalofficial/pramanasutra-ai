@@ -6,7 +6,7 @@ inputs:
   version:
     description: Strict x.y.z version of the pramanasutra package on npm.
     required: true
-    default: "0.7.3"
+    default: "0.8.0"
   command:
     description: doctor, scan, release-check, or ingest.
     required: true
@@ -37,7 +37,7 @@ inputs:
     default: ""
   report-format:
     description: >-
-      For scan and release-check, one of json, sarif, md, junit, codequality or github. github prints workflow annotations.
+      For scan and release-check, one of json, sarif, md, junit, codequality, github, sonar or comment. github prints workflow annotations. comment prints a pull-request comment body.
       Needs pramanasutra 0.8.0 or newer. Empty keeps the default output.
     required: false
     default: ""
@@ -49,6 +49,14 @@ inputs:
     description: Set to true to append a short summary to the job summary (pramanasutra 0.8.0 or newer).
     required: false
     default: "false"
+  comment:
+    description: Set to true to post one pull-request comment. Needs github-token and pramanasutra 0.8.1 or newer. Fork pull requests are skipped.
+    required: false
+    default: "false"
+  github-token:
+    description: Token used only when comment is true. Pass the workflow github.token. The job needs pull-requests: write.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -68,6 +76,8 @@ runs:
         PRAMANA_REPORT_FORMAT: ${{ inputs.report-format }}
         PRAMANA_HYGIENE: ${{ inputs.hygiene }}
         PRAMANA_SUMMARY: ${{ inputs.summary }}
+        PRAMANA_COMMENT: ${{ inputs.comment }}
+        PRAMANA_TOKEN: ${{ inputs.github-token }}
       run: | # zizmor: ignore[adhoc-packages] caller selects one published x.y.z
         set -euo pipefail
         case "$PRAMANA_COMMAND" in
@@ -97,8 +107,8 @@ runs:
         fi
         if [ -n "$PRAMANA_REPORT_FORMAT" ]; then
           case "$PRAMANA_REPORT_FORMAT" in
-            json|sarif|md|junit|codequality|github) ;;
-            *) echo "report-format must be json, sarif, md, junit, codequality or github" >&2; exit 1 ;;
+            json|sarif|md|junit|codequality|github|sonar|comment) ;;
+            *) echo "report-format must be json, sarif, md, junit, codequality, github, sonar or comment" >&2; exit 1 ;;
           esac
         fi
         prefix="${RUNNER_TEMP}/pramanasutra-tool"
@@ -129,4 +139,42 @@ runs:
           args+=(--input "$PRAMANA_INPUT" --out "$PRAMANA_OUT")
           if [ -n "$PRAMANA_FORMAT" ]; then args+=(--format "$PRAMANA_FORMAT"); fi
         fi
+        set +e
         node "$bin" "${args[@]}"
+        code=$?
+        set -e
+        if [ "$code" -eq 1 ]; then exit 1; fi
+        if [ "$PRAMANA_COMMENT" = "true" ]; then
+          if [ "$PRAMANA_COMMAND" != "scan" ] && [ "$PRAMANA_COMMAND" != "release-check" ]; then
+            echo "comment applies to scan and release-check" >&2
+            exit 1
+          fi
+          if [ "${GITHUB_EVENT_NAME:-}" != "pull_request" ]; then
+            echo "comment is only posted on a pull_request event."
+            exit "$code"
+          fi
+          if [ -z "$PRAMANA_TOKEN" ]; then
+            echo "comment needs github-token" >&2
+            exit 1
+          fi
+          head_repo=$(jq -r '.pull_request.head.repo.full_name // empty' "$GITHUB_EVENT_PATH")
+          base_repo=$(jq -r '.pull_request.base.repo.full_name // empty' "$GITHUB_EVENT_PATH")
+          if [ -n "$head_repo" ] && [ "$head_repo" != "$base_repo" ]; then
+            echo "Fork pull request: not posting a comment."
+            exit "$code"
+          fi
+          comment_args=("$PRAMANA_COMMAND" --path "$PRAMANA_PATH" --format comment --no-report --quiet)
+          if [ "$PRAMANA_COMMAND" = "release-check" ]; then
+            if [ -n "$PRAMANA_EVIDENCE" ]; then comment_args+=(--evidence "$PRAMANA_EVIDENCE"); fi
+            if [ -n "$PRAMANA_POLICY" ]; then comment_args+=(--policy "$PRAMANA_POLICY"); fi
+          fi
+          if [ "$PRAMANA_HYGIENE" = "true" ]; then comment_args+=(--hygiene); fi
+          set +e
+          node "$bin" "${comment_args[@]}" > "${RUNNER_TEMP}/pramanasutra-comment.md"
+          comment_code=$?
+          set -e
+          if [ "$comment_code" -eq 1 ]; then exit 1; fi
+          test -s "${RUNNER_TEMP}/pramanasutra-comment.md"
+          GH_TOKEN="$PRAMANA_TOKEN" gh pr comment --body-file "${RUNNER_TEMP}/pramanasutra-comment.md"
+        fi
+        exit "$code"

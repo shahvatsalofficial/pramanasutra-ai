@@ -42,7 +42,7 @@ const digestOf = (doc) => createHash('sha256').update(canonical(bodyOf(doc))).di
  * Builds the release passport. It is a local summary of one gate run.
  * `approvals` are names an operator typed. The tool does not verify who they are.
  */
-export function passport(report, evidence, { approvals = [], lockfileSha256 = null, rollbackPlan = null, key = null } = {}) {
+export function passport(report, evidence, { approvals = [], lockfileSha256 = null, rollbackPlan = null, key = null, sbomSha256 = null } = {}) {
   const doc = {
     kind: 'release-passport',
     schemaVersion: '1.1.0',
@@ -56,6 +56,7 @@ export function passport(report, evidence, { approvals = [], lockfileSha256 = nu
     findingIds: report.findings.map((item) => item.id),
     intel: report.intel ? { generatedAt: report.intel.generatedAt || null, state: report.intel.state || (report.intel.review ? 'review' : 'ok') } : null,
     lockfileSha256,
+    sbomSha256,
     rollbackPlan,
     approvals: approvals.slice(0, 20)
   };
@@ -112,5 +113,7 @@ export function passportHtml(doc) {
   const e = escapeHtml;
   const rows = [['Decision', doc.decision], ['Evidence', doc.evidenceState], ['Commit', doc.commit || 'not recorded'], ['Tool', doc.toolVersion], ['Generated', doc.generatedAt], ['Signed', doc.signed ? 'yes (Ed25519, supplied key)' : 'no'], ['Findings', (doc.findingIds || []).length], ['Rollback plan', doc.rollbackPlan || 'none found'], ['Lockfile sha256', doc.lockfileSha256 || 'none'], ['Digest', doc.digest]];
   const approvals = (doc.approvals || []).map((a) => `<li>${e(a.name)}${a.note ? `: ${e(a.note)}` : ''} (${e(a.at)}). Name typed by the operator, not verified.</li>`).join('') || '<li>None recorded.</li>';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PramanaSutra release passport</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem;border-bottom:1px solid #ccc;overflow-wrap:anywhere}</style></head><body><main><h1>Release passport</h1><p>${e(doc.statement)}</p><table><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${e(k)}</th><td>${e(v)}</td></tr>`).join('')}</tbody></table><h2>Approvals</h2><ul>${approvals}</ul></main></body></html>\n`;
+  const sbom = ['SBOM sha256', doc.sbomSha256 || 'none'];
+  rows.splice(8, 0, sbom);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PramanaSutra release passport</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem;border-bottom:1px solid #ccc;overflow-wrap:anywhere}@media print{body{margin:0;max-width:none}h1{font-size:1.4rem}}</style></head><body><main><h1>Release passport</h1><p>${e(doc.statement)}</p><p>Print this page to PDF from the browser. This tool does not write a PDF file.</p><table><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${e(k)}</th><td>${e(v)}</td></tr>`).join('')}</tbody></table><h2>Approvals</h2><ul>${approvals}</ul></main></body></html>\n`;
 }

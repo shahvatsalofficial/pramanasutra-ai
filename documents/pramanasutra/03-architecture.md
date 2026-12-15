@@ -61,7 +61,7 @@ Directories under `packages/` other than `cli` (`core`, `runner`, `server`, `rep
 | Path missing, not a directory, or a symlink | Error, exit 1 |
 | Evidence or policy unreadable, huge, or schema-invalid | Error, exit 1 |
 | Unreadable subdirectory during the walk | Limitation on the report, scan continues, `inventory.partial` may be true, gate will not be ready |
-| More than 20,000 files or depth 22 | Truncation limitation, partial scan, not ready |
+| More than 50,000 files or depth 22 | Truncation limitation, partial scan, not ready |
 | Test file bigger than 2,000,000 bytes | Skipped, partial, not ready |
 | Test file contains a NUL | Skipped as binary, partial, not ready |
 | Output directory cannot be created | Error, exit 1 |

@@ -22,7 +22,7 @@ const SKIPPED = /^\s*(?:(?:await\s+)?(?:(?:test|it|describe)(?:\.[A-Za-z_$]+)*\.
 const SKIPPED_ALT = /^\s*(?:@pytest\.mark\.(?:skip|xfail)|@unittest\.skip\w*|@Ignore\b|@Disabled\b|(?:\w+\.)?t\.Skip(?:Now)?\s*\(|pytest\.(?:skip|xfail)\s*\(|self\.skipTest\s*\(|raise\s+unittest\.SkipTest\b|\[(?:Fact|Theory)\(Skip\s*=|\[Ignore(?:Attribute)?\b|#\[ignore(?:\s*=|\])|DISABLED_[A-Z0-9_]+\s*\(|@tag\s+:skip\b)/;
 const CONFIG_OR_CI = /(?:^|\/)(?:package\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|playwright\.config\.[^/]+|cypress\.config\.[^/]+|\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.circleci\/config\.yml)$/i;
 const MAX_DEPTH = 22;
-const MAX_FILES = 20000;
+const MAX_FILES = 50000;
 const MAX_SOURCE_SIZE = 2_000_000;
 /** Default skip-age policy when policy.mjs is not extended. Days since blame author-time. */
 const DEFAULT_MAX_SKIP_AGE_DAYS = 30;

@@ -132,4 +132,8 @@ Older handbook pages under `docs/handbook/*.md` are earlier write-ups. The numbe
 
 Config and presets, waivers and baselines, release-hygiene checks, run history and compare, Release Passport 1.1.0, workspace gating, JUnit, Code Quality and annotation output, CI templates, the programmatic API, JSON Schemas, `migrate`, `doctor`, `explain` and error codes.
 
-Still open: a 50,000-file timing (the scanner stops at 20,000), a code-scanning demo repository, a pull request comment, and Docker, Homebrew, Scoop, winget or single-binary channels. OpenSSF Gold is not earned.
+## Added in 0.8.1
+
+Hygiene rules `HYG_ENGINES_UNPINNED`, `HYG_BREAKING_WITHOUT_MAJOR` and `HYG_NO_RUNBOOK`. Workspace detection for Nx, Turborepo, Bazel and .NET, plus a nested package config. Passport field `sbomSha256` and a print-to-PDF note in the HTML (no PDF file is written). Formats `sonar` and `comment`. The scanner lists up to 50,000 files. Optional workflows build the Docker image, upload this repository's SARIF, and post a pull-request comment. None of those workflows is a required status check.
+
+Still open: Homebrew, Scoop, winget and a single executable are not built or verified. There is no separate demo repository. Passports were not backfilled onto releases before v0.8.0. Approvals stay names typed by the operator. Evidence signing stays a local hash or a supplied Ed25519 key, not Sigstore. The npm names `pramanasutra-ai` and `@pramanasutra` are not reserved. OpenSSF Gold is not earned. Scorecard is not 10.

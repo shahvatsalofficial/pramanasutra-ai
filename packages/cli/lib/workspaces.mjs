@@ -12,6 +12,7 @@ import path from 'node:path';
 import { readRegular } from './evidence.mjs';
 import { globToRegExp } from './config.mjs';
 import { evaluateGate } from './scanner.mjs';
+import { discoverConfig } from './config.mjs';
 
 const MAX_PACKAGES = 500;
 
@@ -89,6 +90,25 @@ export function detectWorkspaces(root) {
   else if (gradle !== null && /\binclude\b/.test(gradle)) {
     tool = 'gradle';
     patterns = [...gradle.matchAll(/include\s*\(?\s*((?:['"][^'"]+['"]\s*,?\s*)+)/g)].flatMap((m) => [...m[1].matchAll(/['"]:?([^'"]+)['"]/g)].map((x) => x[1].replace(/:/g, '/')));
+  } else if (json(root, 'nx.json')) {
+    tool = 'nx';
+    patterns = ['apps/*', 'libs/*', 'packages/*'];
+  } else if (json(root, 'turbo.json')) {
+    tool = 'turbo';
+    patterns = ['apps/*', 'packages/*'];
+  } else if (text(root, 'MODULE.bazel') !== null || text(root, 'WORKSPACE') !== null || text(root, 'WORKSPACE.bazel') !== null) {
+    tool = 'bazel';
+    patterns = listDirs(root, '').filter((dir) => text(root, `${dir}/BUILD`) !== null || text(root, `${dir}/BUILD.bazel`) !== null);
+  } else {
+    let sln = null;
+    try {
+      const name = fs.readdirSync(root).find((entry) => entry.endsWith('.sln') && !entry.includes('..'));
+      if (name) sln = text(root, name);
+    } catch { sln = null; }
+    if (sln) {
+      tool = 'dotnet';
+      patterns = [...sln.matchAll(/Project\([^)]*\)\s*=\s*"[^"]*"\s*,\s*"([^"]+)"/g)].map((m) => m[1].replace(/\\/g, '/').replace(/\/[^/]+$/, ''));
+    }
   }
   const dirs = expandPatterns(root, patterns);
   const packages = dirs.map((dir) => {
@@ -141,9 +161,11 @@ export function gateWorkspaces(root, report, evidence, policy, { context = {}, c
       findings: report.findings.filter((f) => inside(f.evidence.path || '', p.dir)),
       inventory: { ...report.inventory, testFiles: report.inventory.testFiles.filter((rel) => inside(rel, p.dir)), changedFiles: null }
     };
-    const gate = evaluateGate(sub, evidence, policy, context);
+    const nested = discoverConfig(path.join(root, p.dir));
+    const packagePolicy = nested ? nested.policy : policy;
+    const gate = evaluateGate(sub, evidence, packagePolicy, context);
     const owners = ownersFor(rules, p.dir);
-    return { name: p.name, dir: p.dir, decision: gate.decision, findings: sub.findings.length, testFiles: sub.inventory.testFiles.length, owners, reasons: gate.reasons.slice(0, 5) };
+    return { name: p.name, dir: p.dir, decision: gate.decision, findings: sub.findings.length, testFiles: sub.inventory.testFiles.length, owners, reasons: gate.reasons.slice(0, 5), policy: packagePolicy.name || null };
   });
   const rootFindings = report.findings.filter((f) => !found.packages.some((p) => inside(f.evidence.path || '', p.dir)));
   const worst = rows.reduce((acc, row) => (ORDER[row.decision] < ORDER[acc] ? row.decision : acc), 'READY_FOR_HUMAN_APPROVAL');
