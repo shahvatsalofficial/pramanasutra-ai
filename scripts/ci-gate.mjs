@@ -12,7 +12,7 @@ const env = { ...process.env };
 for (const key of Object.keys(env)) {
   if (key.startsWith('NODE_CHANNEL') || key.startsWith('NODE_TEST')) delete env[key];
 }
-const test = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'tests/cli.test.mjs', 'tests/release-pack.test.mjs', 'tests/intel.test.mjs'], { cwd: root, encoding: 'utf8', env });
+const test = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'tests/cli.test.mjs', 'tests/release-pack.test.mjs', 'tests/intel.test.mjs', 'tests/release-workflow.test.mjs'], { cwd: root, encoding: 'utf8', env });
 process.stdout.write(test.stdout || '');
 process.stderr.write(test.stderr || '');
 const tap = test.stdout || '';
@@ -30,7 +30,7 @@ if (!parsed || test.status === null) {
   const evidence = {
     schemaVersion: '1.0.0',
     source: 'ci-ingested',
-    command: 'node --test --test-reporter=tap tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs',
+    command: 'node --test --test-reporter=tap tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs tests/release-workflow.test.mjs',
     executedAt: new Date().toISOString(),
     exitCode: test.status,
     passed: parsed.passed,
@@ -53,6 +53,18 @@ if (!parsed || test.status === null) {
     path.join(root, 'packages', 'cli', 'bin', 'pramanasutra.mjs'),
     'release-check', '--path', root, '--evidence', evPath, '--out', path.join(root, 'reports', 'ci')
   ], { cwd: root, encoding: 'utf8' });
+  // Optional: write a release passport from the same evidence. Used by .github/workflows/release-passport.yml.
+  if (process.env.PRAMANASUTRA_PASSPORT_DIR) {
+    const dir = path.resolve(process.env.PRAMANASUTRA_PASSPORT_DIR);
+    fs.mkdirSync(dir, { recursive: true });
+    const made = spawnSync(process.execPath, [
+      path.join(root, 'packages', 'cli', 'bin', 'pramanasutra.mjs'),
+      'passport', '--path', root, '--evidence', evPath, '--out', path.join(dir, 'passport.json'),
+      '--html', path.join(dir, 'passport.html'), '--badge', path.join(dir, 'passport-badge.svg')
+    ], { cwd: root, encoding: 'utf8' });
+    process.stdout.write(made.stdout || '');
+    process.stderr.write(made.stderr || '');
+  }
   fs.rmSync(evDir, { recursive: true, force: true });
   process.stdout.write(gate.stdout || '');
   process.stderr.write(gate.stderr || '');

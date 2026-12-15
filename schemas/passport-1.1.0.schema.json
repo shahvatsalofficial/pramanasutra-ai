@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pramanasutra.dev/schema/passport-1.1.0.json",
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Copyright (c) Vatsal Shah. The release passport. digest is sha256 over the sorted-key JSON of every other field except signature.",
+  "title": "PramanaSutra release passport",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "schemaVersion", "signed", "statement", "decision", "findingIds", "digest"],
+  "properties": {
+    "kind": { "const": "release-passport" },
+    "schemaVersion": { "const": "1.1.0" },
+    "signed": { "type": "boolean" },
+    "statement": { "type": "string" },
+    "toolVersion": { "type": ["string", "null"] },
+    "generatedAt": { "type": ["string", "null"] },
+    "commit": { "type": ["string", "null"] },
+    "decision": { "type": ["string", "null"], "enum": ["NO_GO", "REVIEW_REQUIRED", "READY_FOR_HUMAN_APPROVAL", null] },
+    "evidenceState": { "type": ["string", "null"] },
+    "findingIds": { "type": "array", "items": { "type": "string" } },
+    "intel": { "type": ["object", "null"] },
+    "lockfileSha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "rollbackPlan": { "type": ["string", "null"] },
+    "approvals": { "type": "array", "maxItems": 20, "items": { "type": "object", "required": ["name", "at"], "properties": { "name": { "type": "string" }, "note": { "type": "string" }, "at": { "type": "string" } } } },
+    "evidence": { "type": "object" },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "signature": { "type": "object", "required": ["payloadType", "payload", "signatures"] }
+  }
+}

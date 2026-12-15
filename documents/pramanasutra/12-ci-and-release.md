@@ -103,3 +103,11 @@ If a release is wrong, do not reuse the number. Fix, bump to the next patch and 
 ## What this project will not automate
 
 Deploy and tag signing are not implemented. `publish.yml` passes `--provenance` so npm can attach its own provenance attestation to the tarball. That is not a deploy, and it is not a separate SLSA workflow in this repository. Do not add a badge that implies either.
+
+## CI templates and the release passport (0.8.0)
+
+`templates/ci/` holds copy-paste files for GitLab CI, Azure Pipelines, Jenkins, CircleCI, Bitbucket Pipelines, pre-commit, Lefthook and Husky. Each pins `pramanasutra@0.8.0`. The hook templates treat exit code 3 (no evidence supplied) as fine and stop only on an error or NO_GO.
+
+The composite Action accepts `report-format` (`json`, `sarif`, `md`, `junit`, `codequality`, `github`), `hygiene` and `summary`. These need pramanasutra 0.8.0 or newer, so set `version` to match. `github` prints workflow annotations, capped at ten per level.
+
+`.github/workflows/release-passport.yml` runs on a published GitHub release, runs the gate, and uploads `passport.json`, `passport.html` and `passport-badge.svg` to that release. The passport is a local summary with a digest. It is not a deploy order, and the optional signature is an Ed25519 key you supply. `ROLLBACK.md` says what to do when a release is bad: deprecate, never unpublish, revert by pull request.

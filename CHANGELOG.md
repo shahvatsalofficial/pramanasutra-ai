@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.0 - 2026-12-15
+
+### Added
+- Config and policy packs: `pramanasutra.config.json` (or `.pramanasutra/config.json`) with presets `startup`, `balanced`, `oss-maintainer`, `strict` and `regulated`, per-path overrides, expiring waivers (owner, reason, date within 366 days) and a finding baseline. `config init`, `config show` and `baseline create`. Unknown keys fail closed. A policy still cannot allow automated deployment or drop manual approvals. `--policy` wins over the config and `--no-config` ignores it.
+- Release-hygiene checks, opt-in with `--hygiene` or `blockOnHygiene`: version versus CHANGELOG, tag versus version, README version, lockfile present and fresh, license versus manifest, rollback note, health endpoint for services, feature flags without a removal date, migrations without a down step. `release-notes` drafts notes from read-only `git log`.
+- Run history: `--history` writes a small summary per run under `.pramanasutra/history/runs`, prunes to `historyKeep`, and adds a trend to the report. `history` and `compare` commands.
+- Release Passport 1.1.0: sha256 digest, optional Ed25519 signature from a key you supply, operator-typed approvals, lockfile hash, rollback plan, `passport verify`, `passport diff`, an SVG badge and an HTML view. `.github/workflows/release-passport.yml` attaches the passport files to each GitHub release it runs on.
+- Monorepo: `workspaces` detects npm, yarn, pnpm, lerna, Go, Cargo, Maven and Gradle workspaces and gates each package from one scan. CODEOWNERS owners are listed. `--affected` with `--changed` limits the list. `scripts/bench-workspaces.mjs` times a synthetic tree.
+- Output and CI: `--format junit|codequality|github`, `--summary` for the GitHub job summary, `--changed-since <ref>`. The composite Action gained `report-format`, `hygiene` and `summary` inputs. Copy-paste templates for GitLab, Azure Pipelines, Jenkins, CircleCI, Bitbucket, pre-commit, Lefthook and Husky live in `templates/ci/`.
+- Programmatic API (`import { scanProject } from 'pramanasutra'`), JSON Schemas for policy, config, run history, passport, report, baseline and evidence under `schemas/`, golden files for every output format, and `migrate` for evidence 1.0.0 to 1.1.0.
+- `doctor` checks Node, git, output folder, config, policy and evidence age. `explain <rule or code>` and error codes `PS-E000` to `PS-E014` with a docs link on each error.
+- `ROLLBACK.md`: how to deprecate, revert and pin when a release goes wrong.
+
+### Changed
+- `package.json` `main` and `exports` now point at the API module. The CLI binary is unchanged.
+- The repository gates itself with `pramanasutra.config.json` and `blockOnHygiene`.
+
+### Not claimed
+- No timing for a 50,000-file monorepo: the scanner stops at 20,000 files and the synthetic benchmark is one machine only. The Action is not a code-scanning demo repository and does not post a pull request comment. No Docker image, Homebrew, Scoop, winget or single-binary channel. Release passports are attached only by releases that run the new workflow, so 0.8.0 is the first. Approvals in a passport are names typed by the operator, not verified identities. Evidence signing is a local hash or your Ed25519 key, not Sigstore. OpenSSF Gold is not earned. Scorecard is not 10.
 ## 0.7.5 - 2026-12-15
 
 ### Added

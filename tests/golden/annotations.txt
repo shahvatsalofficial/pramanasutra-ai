@@ -1,0 +1,3 @@
+::error file=tests/a%2Cb%3Ac.test.js,line=4,title=FOCUSED_TEST::Focused <test> & "more"
+::notice file=tests/b.test.js,title=SKIPPED_TEST::Skipped
+::warning title=NO_CI::No CI%0A100%25

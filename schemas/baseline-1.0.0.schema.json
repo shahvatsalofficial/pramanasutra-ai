@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pramanasutra.dev/schema/baseline-1.0.0.json",
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Copyright (c) Vatsal Shah. A finding baseline written by baseline create. Findings listed here are reported as baselined and do not count against the gate.",
+  "title": "PramanaSutra finding baseline",
+  "type": "object",
+  "required": ["schemaVersion", "kind", "createdAt", "reason", "findings"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "kind": { "const": "finding-baseline" },
+    "createdAt": { "type": "string" },
+    "reason": { "type": "string", "minLength": 10, "maxLength": 300 },
+    "truncated": { "type": "boolean" },
+    "findings": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": { "type": "object", "required": ["id", "ruleId"], "properties": { "id": { "type": "string", "pattern": "^PS-[A-Z0-9_]+-[0-9a-f]{12}$" }, "ruleId": { "type": "string" }, "path": { "type": ["string", "null"] }, "line": { "type": ["integer", "null"] } } }
+    }
+  }
+}

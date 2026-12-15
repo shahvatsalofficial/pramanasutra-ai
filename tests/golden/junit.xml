@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="PramanaSutra AI"><testsuite name="pramanasutra" tests="4" failures="3" errors="0" timestamp="2026-12-15T00:00:00.000Z"><testcase classname="release-gate" name="NO_GO"><failure type="NO_GO" message="Found 1 blocking | static finding(s).">Found 1 blocking | static finding(s).</failure></testcase><testcase classname="FOCUSED_TEST" name="tests/a,b:c.test.js:4"><failure type="high" message="Focused &lt;test&gt; &amp; &quot;more&quot;">d Fix: r</failure></testcase><testcase classname="SKIPPED_TEST" name="tests/b.test.js"><system-out>low: Skipped</system-out></testcase><testcase classname="NO_CI" name="."><failure type="medium" message="No CI
+100%">d Fix: r</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pramanasutra.dev/schema/run-history-1.0.0.json",
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Copyright (c) Vatsal Shah. One file written by --history under .pramanasutra/history/runs/.",
+  "title": "PramanaSutra run history entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "recordedAt", "counts", "findings"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "kind": { "const": "run-history" },
+    "recordedAt": { "type": "string" },
+    "commit": { "type": ["string", "null"] },
+    "toolVersion": { "type": ["string", "null"] },
+    "decision": { "type": ["string", "null"], "enum": ["NO_GO", "REVIEW_REQUIRED", "READY_FOR_HUMAN_APPROVAL", null] },
+    "evidenceState": { "type": ["string", "null"] },
+    "counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+    "files": { "type": "integer", "minimum": 0 },
+    "testFiles": { "type": "integer", "minimum": 0 },
+    "evidence": { "type": ["object", "null"] },
+    "findingsTruncated": { "type": "boolean" },
+    "findings": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "ruleId", "severity", "path"],
+        "properties": {
+          "id": { "type": "string" },
+          "ruleId": { "type": "string" },
+          "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+          "path": { "type": ["string", "null"] },
+          "line": { "type": ["integer", "null"] }
+        }
+      }
+    }
+  }
+}

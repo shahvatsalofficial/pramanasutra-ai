@@ -1,6 +1,6 @@
 {
   "name": "pramanasutra",
-  "version": "0.7.5",
+  "version": "0.8.0",
   "description": "PramanaSutra AI: open-source AI QA, test automation and release-readiness agent skills for Claude Code, Cursor, Codex, GitHub Copilot and Gemini CLI, plus a keyless, offline, evidence-first CLI.",
   "keywords": [
     "qa",
@@ -36,9 +36,10 @@
     "url": "https://github.com/shahvatsalofficial/pramanasutra-ai/issues"
   },
   "type": "module",
-  "main": "./packages/cli/lib/scanner.mjs",
+  "main": "./packages/cli/lib/api.mjs",
   "exports": {
-    ".": "./packages/cli/lib/scanner.mjs",
+    ".": "./packages/cli/lib/api.mjs",
+    "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },
   "engines": {
@@ -65,14 +66,14 @@
     "packaging/homebrew/pramanasutra.rb"
   ],
   "scripts": {
-    "test": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs",
+    "test": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs tests/release-workflow.test.mjs",
     "proof": "node scripts/generate-proof.mjs",
     "docs": "node scripts/build-docs.mjs",
     "diagrams": "node scripts/make-diagrams.mjs",
     "release:prep": "node scripts/release-prep.mjs",
     "gate": "node scripts/ci-gate.mjs",
     "quality": "node scripts/quality-check.mjs",
-    "coverage": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test --experimental-test-coverage --test-coverage-include=packages/cli/** --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=85 tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs",
+    "coverage": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test --experimental-test-coverage --test-coverage-include=packages/cli/** --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=85 tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs tests/release-workflow.test.mjs",
     "doctor": "node packages/cli/bin/pramanasutra.mjs doctor",
     "scan:example": "node packages/cli/bin/pramanasutra.mjs scan --path examples/sample-app --out reports/example",
     "gate:example": "node packages/cli/bin/pramanasutra.mjs release-check --path examples/sample-app --out reports/example"

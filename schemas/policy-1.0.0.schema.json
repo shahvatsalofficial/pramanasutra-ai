@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pramanasutra.dev/schema/policy-1.0.0.json",
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Copyright (c) Vatsal Shah. Describes a policy file that loadPolicy accepts. Unknown keys are rejected. allowAutomatedDeployment must be false and manualApprovalsRequired must be true.",
+  "title": "PramanaSutra policy",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "name": { "type": "string", "maxLength": 80 },
+    "allowAutomatedDeployment": { "const": false },
+    "manualApprovalsRequired": { "const": true },
+    "releaseRequiresExecutedEvidence": { "type": "boolean" },
+    "blockOnFocusedTests": { "type": "boolean" },
+    "blockOnSkippedTests": { "type": "boolean" },
+    "blockOnTestCountDrop": { "type": "boolean" },
+    "blockOnFlakyPass": { "type": "boolean" },
+    "blockOnHygiene": { "type": "boolean" },
+    "requireCi": { "type": "boolean" },
+    "requireLicense": { "type": "boolean" },
+    "requireTests": { "type": "boolean" },
+    "minCoverageLines": { "type": "number", "minimum": 0, "maximum": 100 },
+    "minCoverageBranches": { "type": "number", "minimum": 0, "maximum": 100 },
+    "minDiffCoverage": { "type": "number", "minimum": 0, "maximum": 100 },
+    "minMutationScore": { "type": "number", "minimum": 0, "maximum": 100 },
+    "maxSkipAgeDays": { "type": "integer", "minimum": 1 },
+    "intelMaxAgeDays": { "type": "integer", "minimum": 1, "maximum": 3650 },
+    "minSections": { "type": "object", "additionalProperties": { "type": "number" } }
+  }
+}

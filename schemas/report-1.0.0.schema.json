@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pramanasutra.dev/schema/report-1.0.0.json",
+  "$comment": "SPDX-License-Identifier: Apache-2.0. Copyright (c) Vatsal Shah. The scan report (report.json). Fields may be added in a minor release, so extra properties are allowed. Listed properties keep their meaning inside schemaVersion 1.0.0.",
+  "title": "PramanaSutra report",
+  "type": "object",
+  "required": ["schemaVersion", "product", "toolVersion", "generatedAt", "capabilities", "inventory", "findings", "limitations", "releaseGate"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "product": { "const": "PramanaSutra AI" },
+    "toolVersion": { "type": "string" },
+    "generatedAt": { "type": "string" },
+    "scannedPath": { "type": "string" },
+    "capabilities": { "type": "object" },
+    "inventory": { "type": "object", "required": ["fileCount", "testFiles", "manifests", "ciWorkflows"] },
+    "limitations": { "type": "array", "items": { "type": "string" } },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "ruleId", "severity", "confidence", "title", "description", "evidence", "recommendation", "status"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^PS-[A-Z0-9_]+-[0-9a-f]{12}$" },
+          "ruleId": { "type": "string" },
+          "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+          "status": { "const": "observed" },
+          "evidence": { "type": "object", "required": ["path"] }
+        }
+      }
+    },
+    "releaseGate": {
+      "type": ["object", "null"],
+      "required": ["decision", "policy", "reasons", "requiresHumanApproval", "automatedDeploymentAuthorized"],
+      "properties": {
+        "decision": { "enum": ["NO_GO", "REVIEW_REQUIRED", "READY_FOR_HUMAN_APPROVAL"] },
+        "requiresHumanApproval": { "const": true },
+        "automatedDeploymentAuthorized": { "const": false }
+      }
+    }
+  }
+}

@@ -80,3 +80,21 @@ Expect exit code 0 and `READY_FOR_HUMAN_APPROVAL`.
 ## What the report will not contain
 
 A coverage percentage, a flaky-test rate, a screenshot, a CVE list, a performance number, or a sentence that the suite passed, unless that sentence is the evidence table quoting the file you passed in. If a field is absent, it was not measured.
+
+## Release workflow commands (0.8.0)
+
+| Command | What it does |
+|---|---|
+| `config init` / `config show` | Write or print the effective `pramanasutra.config.json`. Presets: `startup`, `balanced`, `oss-maintainer`, `strict`, `regulated`. |
+| `baseline create --reason <text>` | Record today's findings so only new ones count. A reason is required. |
+| `history` / `compare` | List recorded runs, or diff two of them. Runs are written by `--history`. |
+| `release-notes` | Draft notes from read-only `git log`. It does not edit CHANGELOG. |
+| `workspaces` | Gate each package of an npm, yarn, pnpm, lerna, Go, Cargo, Maven or Gradle workspace from one scan. `--affected` with `--changed` narrows the list. |
+| `passport verify` / `passport diff` | Check a passport digest and optional signature, or compare two passports. |
+| `explain <rule or PS-Exxx>` | Print what a rule or error code means and what to do. |
+| `migrate` | Move evidence 1.0.0 to 1.1.0. Other moves are refused, not guessed. |
+| `doctor` | Check Node, git, the output folder, config, policy and evidence age. |
+
+New flags: `--hygiene`, `--history`, `--summary`, `--no-config`, `--changed-since <ref>`, `--format junit|codequality|github`, `--approver`, `--approval-note`, `--badge`, `--html`. Every error prints a code from `PS-E000` to `PS-E014` and a docs link.
+
+Config rules: unknown keys fail closed. A waiver needs a rule, a path glob, a reason of 10 to 500 characters, an owner and an expiry within 366 days. An expired waiver becomes a medium `WAIVER_EXPIRED` finding. `--policy` wins over the config's policy. The JSON Schemas are in `schemas/` and are exported as `pramanasutra/schemas/*`.

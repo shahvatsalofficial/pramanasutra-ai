@@ -1,0 +1,1 @@
+{ "schemaVersion": "1.0.0", "waivers": [{"rule":"FOCUSED_TEST","path":"tests/**","reason":"Waiver far in the future","owner":"a","expires":"2029-03-31"}] }

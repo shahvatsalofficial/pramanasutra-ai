@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "1.0.0",
+  "preset": "balanced",
+  "policy": { "blockOnHygiene": true },
+  "hygiene": true,
+  "historyKeep": 50
+}

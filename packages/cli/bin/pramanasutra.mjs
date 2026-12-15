@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scanProject, evaluateGate, rankFlakyTests } from '../lib/scanner.mjs';
@@ -7,7 +8,15 @@ import { loadEvidence, readRegular } from '../lib/evidence.mjs';
 import { ingestText } from '../lib/ingest.mjs';
 import { diffOpenapi } from '../lib/openapi.mjs';
 import { attestBytes, signEvidence, verifyAttestation } from '../lib/attest.mjs';
-import { passport, controlMap } from '../lib/passport.mjs';
+import { passport, controlMap, verifyPassport, diffPassports, badgeSvg, badgeEndpoint, passportHtml } from '../lib/passport.mjs';
+import { applyConfig, createBaseline, discoverConfig, proposeConfig } from '../lib/config.mjs';
+import { errorFooter, explain, nearRules, ruleCatalog } from '../lib/catalog.mjs';
+import { runDoctor } from '../lib/doctor.mjs';
+import { annotations, codeQuality, junit, stepSummary } from '../lib/formats.mjs';
+import { commitSubjects, draftNotes } from '../lib/hygiene.mjs';
+import { compareRuns, compareText, listRuns, readRunFile, recordRun, trendOf } from '../lib/history.mjs';
+import { migrateDocument } from '../lib/migrate.mjs';
+import { gateWorkspaces, workspaceMarkdown } from '../lib/workspaces.mjs';
 import { handleMcp } from '../lib/mcp.mjs';
 import { markdown, sarif, writeReports } from '../lib/report.mjs';
 import { writeImpactJson } from '../lib/impact.mjs';
@@ -18,16 +27,27 @@ const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../
 const HELP = `PramanaSutra AI v${VERSION} — evidence-first QA & release review (by Vatsal Shah)
 Usage:
   pramanasutra version
-  pramanasutra doctor [--json]
+  pramanasutra doctor [--json] [--path <dir>] [--policy <file>] [--evidence <file>]
+  pramanasutra explain <RULE_ID|PS-E000> [--json]   (explain --list prints every rule id)
   pramanasutra agents list [--json]
-  pramanasutra scan --path <dir> [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low] [--lang <code>]
-  pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--out <dir>] [--no-report] [--json] [--quiet] [--format json|sarif] [--fail-on critical|high|medium|low]
+  pramanasutra scan --path <dir> [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github] [--fail-on critical|high|medium|low] [--lang <code>]
+  pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github] [--fail-on critical|high|medium|low]
+  pramanasutra workspaces --path <dir> [--evidence <file>] [--policy <file>] [--changed] [--base <ref>] [--affected] [--out <dir>] [--json]
+  pramanasutra config init --path <dir> [--out <file>] [--force]
+  pramanasutra config show --path <dir> [--json]
+  pramanasutra baseline create --path <dir> --out <baseline.json> --reason <text>
+  pramanasutra history --path <dir> [--json]
+  pramanasutra compare --path <dir> | --from <run.json> --to <run.json> [--json]
+  pramanasutra release-notes --path <dir> [--since <ref>] [--out <file>]
+  pramanasutra migrate --input <file> --out <file>
   pramanasutra flaky --path <dir> [--json]
   pramanasutra openapi-diff --from <base.json> --to <head.json> [--out <diff.json>] [--json]
   pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker|playwright|cypress|k6|nunit|xunit|rspec|pit|cargo-mutants|go-mutesting|pa11y|dredd|lcov|cobertura|jacoco|sarif]
   pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512 | --key <ed25519-private.pem>]
   pramanasutra verify --evidence <file> [--attestation <file>] [--pubkey <ed25519-public.pem>] [--json]
-  pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>]
+  pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>] [--key <ed25519-private.pem>] [--approver <name> [--approval-note <text>]] [--badge <file.svg>] [--html <file.html>]
+  pramanasutra passport verify --input <passport.json> [--pubkey <ed25519-public.pem>] [--json]
+  pramanasutra passport diff --from <old.json> --to <new.json> [--json]
   pramanasutra export --path <dir> --out <map.json>
   pramanasutra ask --report <report.json> --question <text>
   pramanasutra mcp --report <report.json>
@@ -42,7 +62,10 @@ Usage:
   pramanasutra help
 
 Exit codes: 0 READY_FOR_HUMAN_APPROVAL or a non-gate command; 1 invalid input/error; 2 NO_GO; 3 REVIEW_REQUIRED.
-ingest writes evidence JSON. It does not run tests. ingest --format sarif reads a local SARIF 2.1.0 file. An error-level result is a failure. It does not upload that file. attest writes a local sha256, sha384, or sha512. It is not Sigstore. passport is unsigned. export is a control-name map, not a certification.
+ingest writes evidence JSON. It does not run tests. ingest --format sarif reads a local SARIF 2.1.0 file. An error-level result is a failure. It does not upload that file. attest writes a local sha256, sha384, or sha512. It is not Sigstore. passport is unsigned unless you pass your own --key. export is a control-name map, not a certification.
+Config: a pramanasutra.config.json at the scanned root is read automatically (presets, per-path rules, dated waivers, baseline). --no-config ignores it. --policy replaces the policy part of the config. Waived and baselined findings stay listed in the report.
+--history writes one small summary per run under .pramanasutra/history/runs/ in the scanned folder. Nothing else is written there.
+Every error prints a PS-E code and a docs link. Run explain with that code.
 flaky ranks tests from local .pramanasutra/history offline. It does not run tests or call a hosted flake service.
 openapi-diff compares two local OpenAPI JSON files. A removed path or method exits 2. It is not a full specification diff and it makes no network call.
 ask and mcp read a local report. They do not call a model or a CVE feed. The question text is not copied into the answer.
@@ -54,7 +77,7 @@ When --changed writes reports, impact.json is written beside them. A suggested t
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
 Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files, plus base...HEAD when --base or GITHUB_BASE_REF is set. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to','--bundle','--bundle-attestation','--inventory','--max-age']);
+const OPTION_VALUE = new Set(['--reason','--since','--changed-since','--approver','--approval-note','--badge','--html','--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to','--bundle','--bundle-attestation','--inventory','--max-age']);
 const HASHES = new Set(['sha256', 'sha384', 'sha512']);
 function assign(flags, key, value) {
   if (typeof value !== 'string' || value.length === 0 || value.length > 4096 || /[\0\r\n]/.test(value)) {
@@ -62,11 +85,11 @@ function assign(flags, key, value) {
   }
   if (key === 'hash' && !HASHES.has(value)) throw new Error('--hash must be sha256, sha384, or sha512');
   if (key === 'lang' && !/^[a-z]{2}(?:-[a-z0-9]{2,8})?$/.test(value)) throw new Error('--lang must be a language code such as en or en-us');
-  if (key === 'base' && (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(value) || value.includes('..'))) throw new Error('--base must be a git ref such as main or origin/main');
+  if ((key === 'base' || key === 'since' || key === 'changed-since') && (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(value) || value.includes('..'))) throw new Error('--base must be a git ref such as main or origin/main');
   flags[key] = value;
 }
-const OPTION_FLAG = new Set(['--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel']);
-const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom'];
+const OPTION_FLAG = new Set(['--hygiene','--history','--affected','--summary','--no-config','--list','--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel']);
+const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
@@ -103,17 +126,114 @@ export function main(rawArgs=process.argv.slice(2)) {
     const { flags, words }=parse(rawArgs);
     const command=words[0] || 'help';
     if (flags.hash && command !== 'attest') throw new Error('--hash applies to attest only');
-    if (flags.key && command !== 'attest') throw new Error('--key applies to attest only');
+    if (flags.key && command !== 'attest' && !(command === 'passport' && !words[1])) throw new Error('--key applies to attest and passport only');
     if (flags.key && flags.hash) throw new Error('--key and --hash cannot be combined');
-    if (flags.pubkey && command !== 'verify' && command !== 'release-check' && !(command === 'intel' && words[1] === 'verify')) throw new Error('--pubkey applies to verify, release-check and intel verify only');
+    if (flags.pubkey && command !== 'verify' && command !== 'release-check' && !(command === 'intel' && words[1] === 'verify') && !(command === 'passport' && words[1] === 'verify')) throw new Error('--pubkey applies to verify, release-check, intel verify and passport verify only');
+    if (flags['changed-since']) { flags.changed = true; flags.base = flags['changed-since']; }
     const pubkey = flags.pubkey ? readRegular(flags.pubkey, 20_000, '--pubkey must be a regular file (not a symlink)').toString('utf8') : null;
     if(command==='help' || command==='--help' || command==='-h' || words.includes('--help') || words.includes('-h')) {console.log(HELP);return 0;}
     if(command==='version' || command==='--version' || command==='-v') {emit(flags.json?{product:'PramanaSutra AI',version:VERSION}:`PramanaSutra AI ${VERSION}`,!!flags.json);return 0;}
     if(command==='doctor') {
-      const major=Number(process.versions.node.split('.')[0]);
-      const obj={product:'PramanaSutra AI',version:VERSION,node:process.version,platform:process.platform,ok:major>=20,offline:true,aiInference:false,root:process.cwd()};
-      emit(flags.json?obj:`PramanaSutra doctor: v${VERSION}, Node ${process.version}, ${process.platform}. ${obj.ok?'Ready for offline static QA.':'Node 20+ required.'} No additional AI key needed.`,!!flags.json);
+      const probe = runDoctor({ cwd: flags.path ? path.resolve(flags.path) : process.cwd(), policyFile: flags.policy || null, evidenceFile: flags.evidence || null });
+      const obj={product:'PramanaSutra AI',version:VERSION,node:process.version,platform:process.platform,ok:probe.ok,offline:true,aiInference:false,root:process.cwd(),checks:probe.checks};
+      if (flags.json) emit(obj, true);
+      else {
+        console.log(`PramanaSutra doctor: v${VERSION}, Node ${process.version}, ${process.platform}. ${obj.ok?'Ready for offline static QA.':'Not ready. See the failing checks.'} No additional AI key needed.`);
+        for (const item of probe.checks) console.log(`  ${item.status.toUpperCase().padEnd(4)} ${item.id}: ${item.message}${item.hint ? ` (${item.hint})` : ''}`);
+      }
       return obj.ok?0:1;
+    }
+    if(command==='explain') {
+      if (flags.list) { emit(flags.json ? { rules: [...ruleCatalog().keys()] } : [...ruleCatalog().keys()].join('\n'), !!flags.json); return 0; }
+      if (!words[1]) throw new Error('Use explain <RULE_ID or PS-E000 code>, or explain --list');
+      const hit = explain(words[1]);
+      if (!hit) { const near = nearRules(words[1]); throw new Error(`Unknown rule or error code: ${String(words[1]).slice(0, 60)}.${near.length ? ` Did you mean ${near.join(', ')}?` : ' Run explain --list.'}`); }
+      if (flags.json) emit(hit, true);
+      else if (hit.kind === 'error') console.log(`${hit.code}: ${hit.title}\nFix: ${hit.fix}\nDocs: ${hit.docs}`);
+      else console.log(`${hit.id} (${hit.severity})${hit.family ? ` [${hit.family}]` : ''}\nWhy: ${hit.why}\nFix: ${hit.fix}${hit.citation ? `\nSource: ${hit.citation}` : ''}\nWaive: ${hit.howToWaive}\nDocs: ${hit.docs}`);
+      return 0;
+    }
+    if(command==='config') {
+      if (!flags.path || !['init', 'show'].includes(words[1])) throw new Error('Use config init --path <dir> [--out <file>], or config show --path <dir>');
+      const root = path.resolve(flags.path);
+      if (words[1] === 'show') {
+        const found = discoverConfig(root);
+        if (!found) { console.log('No pramanasutra.config.json at that folder. Defaults apply.'); return 0; }
+        emit(flags.json ? found : `${found.file}: preset ${found.preset || 'none'}, policy "${found.policy.name}", ${found.waivers.length} waiver(s), ${found.paths.length} path rule(s), hygiene ${found.hygiene ? 'on' : 'off'}.`, !!flags.json);
+        return 0;
+      }
+      const proposal = proposeConfig(root);
+      const target = flags.out ? path.resolve(flags.out) : null;
+      if (!target) { console.log(JSON.stringify(proposal, null, 2)); return 0; }
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      try { fs.writeFileSync(target, `${JSON.stringify(proposal, null, 2)}\n`, { flag: flags.force ? 'w' : 'wx' }); }
+      catch (e) { if (e.code === 'EEXIST') throw new Error(`${flags.out} already exists. Review the proposal with config init (no --out), or pass --force`); throw e; }
+      console.log(`Wrote ${flags.out}. Review it before you commit it.`);
+      return 0;
+    }
+    if(command==='baseline') {
+      if (words[1] !== 'create' || !flags.path || !flags.out || !flags.reason) throw new Error('Use baseline create --path <dir> --out <baseline.json> --reason <text>');
+      const report = scanProject(flags.path, { policy: loadPolicy() });
+      const doc = createBaseline(report, flags.reason);
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(flags.out, `${JSON.stringify(doc, null, 2)}\n`);
+      console.log(`Wrote ${flags.out} with ${doc.findings.length} finding(s). Add it to the config as "baseline". New findings after this still count.`);
+      return 0;
+    }
+    if(command==='history') {
+      if (!flags.path) throw new Error('Use history --path <dir>');
+      const runs = listRuns(path.resolve(flags.path));
+      if (flags.json) emit({ runs: runs.map((r) => ({ name: r.name, recordedAt: r.recordedAt, decision: r.decision, findings: r.findings.length })) }, true);
+      else console.log(runs.length ? runs.map((r) => `${r.recordedAt} ${r.decision || 'n/a'} findings=${r.findings.length} ${r.name}`).join('\n') : 'No runs recorded. Use scan or release-check with --history.');
+      return 0;
+    }
+    if(command==='compare') {
+      let older; let newer;
+      if (flags.from && flags.to) { older = readRunFile(flags.from); newer = readRunFile(flags.to); }
+      else if (flags.path) {
+        const runs = listRuns(path.resolve(flags.path));
+        if (runs.length < 2) throw new Error('compare needs two recorded runs in history. Record them with --history');
+        [older, newer] = runs.slice(-2);
+      } else throw new Error('Use compare --path <dir>, or compare --from <run.json> --to <run.json>');
+      const diff = compareRuns(older, newer);
+      emit(flags.json ? diff : compareText(diff), !!flags.json);
+      return diff.decision.to === 'NO_GO' ? 2 : 0;
+    }
+    if(command==='release-notes') {
+      if (!flags.path) throw new Error('Use release-notes --path <dir> [--since <ref>] [--out <file>]');
+      const root = path.resolve(flags.path);
+      const got = commitSubjects(root, flags.since || null);
+      if (!got) throw new Error('release-notes needs a git checkout (git log was not available for that folder)');
+      let version = 'Unreleased';
+      try { version = JSON.parse(readRegular(path.join(root, 'package.json'), 256_000, 'package.json must be a regular file').toString('utf8')).version || version; } catch { /* a folder without package.json is Unreleased */ }
+      const notes = draftNotes(got.subjects, { version, date: new Date().toISOString().slice(0, 10) });
+      if (flags.out) { fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true }); fs.writeFileSync(flags.out, notes); console.log(`Wrote ${flags.out}. Draft only. Nothing was committed or published.`); }
+      else console.log(notes);
+      return 0;
+    }
+    if(command==='migrate') {
+      if (!flags.input || !flags.out) throw new Error('Use migrate --input <file> --out <file>');
+      let doc;
+      try { doc = JSON.parse(readRegular(flags.input, 5_000_000, '--input must be a regular file (not a symlink)', 'Input is too large').toString('utf8')); } catch (e) { if (e instanceof SyntaxError) throw new Error(`Cannot migrate: input is not valid JSON (schema): ${e.message}`); throw e; }
+      const moved = migrateDocument(doc);
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(flags.out, `${JSON.stringify(moved.document, null, 2)}\n`);
+      console.log(`${moved.note} Wrote ${flags.out} (schema ${moved.to}).`);
+      return 0;
+    }
+    if(command==='passport' && words[1]==='verify') {
+      if (!flags.input) throw new Error('Use passport verify --input <passport.json> [--pubkey <pem>]');
+      const doc = JSON.parse(readRegular(flags.input, 2_000_000, '--input must be a regular file (not a symlink)', 'Passport is too large').toString('utf8'));
+      const result = verifyPassport(doc, pubkey);
+      emit(flags.json ? result : `Passport OK. Decision ${doc.decision}. Signature: ${result.signature}. ${result.note}`, !!flags.json);
+      return 0;
+    }
+    if(command==='passport' && words[1]==='diff') {
+      if (!flags.from || !flags.to) throw new Error('Use passport diff --from <old.json> --to <new.json>');
+      const read = (file) => JSON.parse(readRegular(file, 2_000_000, '--from and --to must be regular files (not symlinks)', 'Passport is too large').toString('utf8'));
+      const diff = diffPassports(read(flags.from), read(flags.to));
+      emit(flags.json ? diff : `Passport diff: decision ${diff.decision.from} -> ${diff.decision.to}${diff.decision.changed ? ' (changed)' : ''}. Findings added ${diff.added.length}, removed ${diff.removed.length}. Approvals ${diff.approvals.from} -> ${diff.approvals.to}.`, !!flags.json);
+      return 0;
     }
     if(command==='agents' && words[1]==='list') {const value=listAgents(); emit(flags.json?value:value.map(s=>' - '+s).join('\n'));return 0;}
     if(command==='flaky') {
@@ -255,9 +375,27 @@ export function main(rawArgs=process.argv.slice(2)) {
       console.log(`Wrote ${flags.out}. components=${bom.components.length}. Structural CycloneDX 1.6 fields only. Not an official schema validation.`);
       return 0;
     }
+    if(command==='workspaces') {
+      if(!flags.path) throw new Error('Use workspaces --path <existing directory>');
+      const root = path.resolve(flags.path);
+      const config = flags['no-config'] ? null : discoverConfig(root);
+      const policy = flags.policy ? loadPolicy(flags.policy) : (config ? { ...config.policy } : loadPolicy());
+      const report = scanProject(root, { changed: !!flags.changed || !!flags.affected, base: flags.base || null, policy });
+      if (config) applyConfig(report, config, root);
+      const evidence = flags.evidence ? loadEvidence(flags.evidence) : null;
+      const doc = gateWorkspaces(root, report, evidence, policy, { changed: report.inventory.changedFiles, affectedOnly: !!flags.affected });
+      if (flags.out) {
+        fs.mkdirSync(path.resolve(flags.out), { recursive: true });
+        fs.writeFileSync(path.join(path.resolve(flags.out), 'workspaces.json'), JSON.stringify(doc, null, 2));
+        fs.writeFileSync(path.join(path.resolve(flags.out), 'workspaces.md'), workspaceMarkdown(doc));
+      }
+      if (flags.json) emit(doc, true);
+      else console.log(`PramanaSutra workspaces: ${doc.packages.length} package(s), tool ${doc.tool || 'none detected'}. Roll-up: ${doc.decision}.${flags.out ? ` Wrote workspaces.json and workspaces.md to ${flags.out}.` : ''}`);
+      return ({NO_GO:2,REVIEW_REQUIRED:3}[doc.decision]??0);
+    }
     if(command==='scan' || command==='release-check' || command==='passport' || command==='export') {
       if(!flags.path) throw new Error(`Use ${command} --path <existing directory>`);
-      if ((command === 'scan' || command === 'release-check') && flags.format && !['json', 'sarif', 'md'].includes(flags.format)) throw new Error('--format must be json, sarif, or md');
+      if ((command === 'scan' || command === 'release-check') && flags.format && !['json', 'sarif', 'md', 'junit', 'codequality', 'github'].includes(flags.format)) throw new Error('--format must be json, sarif, md, junit, codequality, or github');
       if((command==='passport' || command==='export') && !flags.out) throw new Error(`Use ${command} --path <dir> --out <file>`);
       if(command==='scan' && (flags.evidence||flags.policy||flags.attestation||flags.intel||flags.bundle)) throw new Error('--evidence, --policy, --attestation, --intel and --bundle apply to release-check only');
       let attestationOk = false;
@@ -266,8 +404,9 @@ export function main(rawArgs=process.argv.slice(2)) {
         verifyAttestation(readRegular(flags.evidence, 1_000_000, '--evidence must be a regular file (not a symlink)'), JSON.parse(readRegular(flags.attestation, 100_000, '--attestation must be a regular file (not a symlink)').toString('utf8')), pubkey);
         attestationOk = true;
       }
-      const policy = command === 'scan' ? loadPolicy() : loadPolicy(flags.policy);
-      const report=scanProject(flags.path, { changed: !!flags.changed, base: flags.base || null, policy });
+      const config = flags['no-config'] ? null : discoverConfig(path.resolve(flags.path));
+      const policy = command === 'scan' || (!flags.policy && config) ? (config ? { ...config.policy } : loadPolicy()) : loadPolicy(flags.policy);
+      const report=scanProject(flags.path, { changed: !!flags.changed, base: flags.base || null, policy, hygiene: !!flags.hygiene || !!(config && config.hygiene) });
       if (command === 'release-check' && (flags.intel || flags.bundle)) {
         const maxAge = flags['max-age'] ? Number(flags['max-age']) : (policy.intelMaxAgeDays || 7);
         if (!Number.isInteger(maxAge)) throw new Error('--max-age must be an integer from 1 to 3650');
@@ -295,19 +434,36 @@ export function main(rawArgs=process.argv.slice(2)) {
         report.intel = intel.summary;
         if (intel.summary.securityScan === 'local-bundle') report.capabilities.securityScan = 'local-bundle';
       }
+      if (config) applyConfig(report, config, path.resolve(flags.path));
       if (flags.lang) report.locale = flags.lang;
       const evidence=flags.evidence && command!=='scan' ? loadEvidence(flags.evidence) : null;
       report.releaseGate=evaluateGate(report,evidence,policy,{ attestationOk });
+      if (report.config && (report.config.waived || report.config.baselined)) {
+        report.releaseGate.reasons.push(`${report.config.waived} finding(s) waived and ${report.config.baselined} baselined by ${report.config.file}. They are listed in the report, with owner and expiry for waivers.`);
+      }
       if(evidence) {
         report.capabilities.testExecution='evidence-supplied';
         if (/ingest (axe|lighthouse)/.test(evidence.command)) report.capabilities.browser = 'evidence-supplied';
         report.evidence={source:evidence.source,command:evidence.command,executedAt:evidence.executedAt,exitCode:evidence.exitCode,passed:evidence.passed,failed:evidence.failed,skipped:evidence.skipped,environment:evidence.environment,commit:evidence.commit,github:evidence.github,coverage:evidence.coverage,mutation:evidence.mutation,openapi:evidence.openapi};
       }
       if (command === 'passport' || command === 'export') {
-        const doc = command === 'passport' ? passport(report, evidence) : controlMap(report);
+        let doc;
+        if (command === 'passport') {
+          const root = path.resolve(flags.path);
+          let lockfileSha256 = null;
+          try { lockfileSha256 = createHash('sha256').update(readRegular(path.join(root, 'package-lock.json'), 20_000_000, 'package-lock.json must be a regular file (not a symlink)')).digest('hex'); }
+          catch (e) { if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') throw e; }
+          const rollbackPlan = ['ROLLBACK.md', 'docs/ROLLBACK.md', 'docs/rollback.md'].find((rel) => { try { return fs.statSync(path.join(root, rel)).isFile(); } catch { return false; } }) || null;
+          if (flags['approval-note'] && !flags.approver) throw new Error('--approval-note needs --approver');
+          const approvals = flags.approver ? [{ name: flags.approver, ...(flags['approval-note'] ? { note: flags['approval-note'] } : {}), at: new Date().toISOString() }] : [];
+          const key = flags.key ? readRegular(flags.key, 20_000, '--key must be a regular file (not a symlink)').toString('utf8') : null;
+          doc = passport(report, evidence, { approvals, lockfileSha256, rollbackPlan, key });
+        } else doc = controlMap(report);
         fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
         fs.writeFileSync(flags.out, JSON.stringify(doc, null, 2));
-        if (!flags.quiet) console.log(command === 'passport' ? `Wrote ${flags.out}. Unsigned. Gate: ${report.releaseGate.decision}.` : `Wrote ${flags.out}. Mapping only. Not a certification.`);
+        if (command === 'passport' && flags.badge) { fs.writeFileSync(flags.badge, badgeSvg(doc)); fs.writeFileSync(`${flags.badge}.json`, `${JSON.stringify(badgeEndpoint(doc))}\n`); }
+        if (command === 'passport' && flags.html) fs.writeFileSync(flags.html, passportHtml(doc));
+        if (!flags.quiet) console.log(command === 'passport' ? `Wrote ${flags.out}. ${doc.signed ? 'Signed with the supplied Ed25519 key. Not Sigstore.' : 'Unsigned.'} Gate: ${report.releaseGate.decision}.` : `Wrote ${flags.out}. Mapping only. Not a certification.`);
         return command === 'export' ? 0 : ({NO_GO:2,REVIEW_REQUIRED:3}[report.releaseGate.decision]??0);
       }
       const RANK = { critical: 4, high: 3, medium: 2, low: 1 };
@@ -318,9 +474,20 @@ export function main(rawArgs=process.argv.slice(2)) {
           report.releaseGate = { ...report.releaseGate, decision: 'NO_GO', reasons: [...report.releaseGate.reasons, `--fail-on ${flags['fail-on']} matched a finding.`] };
         }
       }
+      if (flags.history) {
+        const root = path.resolve(flags.path);
+        recordRun(root, report, { keep: config ? config.historyKeep : 50 });
+        report.trend = trendOf(listRuns(root));
+      }
       const write = !flags['no-report'] && !(flags.json && !flags.out) && flags.format !== 'json';
       const outDir = flags.out || 'pramanasutra-reports';
       const outputs = write ? writeReports(report, outDir) : [];
+      if (write && flags.format === 'junit') { fs.writeFileSync(path.join(outDir, 'report.junit.xml'), junit(report)); outputs.push(path.join(outDir, 'report.junit.xml')); }
+      if (write && flags.format === 'codequality') { fs.writeFileSync(path.join(outDir, 'report.codequality.json'), JSON.stringify(codeQuality(report), null, 2)); outputs.push(path.join(outDir, 'report.codequality.json')); }
+      if (flags.summary) {
+        if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, stepSummary(report));
+        else console.error('GITHUB_STEP_SUMMARY is not set, so no step summary was written.');
+      }
       if (write && flags.changed && report.impact) {
         const impactFile = writeImpactJson(outDir, report.impact);
         if (impactFile) outputs.push(impactFile);
@@ -328,6 +495,9 @@ export function main(rawArgs=process.argv.slice(2)) {
       if (flags.json || flags.format === 'json') emit(report, true);
       else if (flags.format === 'sarif') console.log(JSON.stringify(sarif(report), null, 2));
       else if (flags.format === 'md') console.log(markdown(report));
+      else if (flags.format === 'junit') console.log(junit(report));
+      else if (flags.format === 'codequality') console.log(JSON.stringify(codeQuality(report), null, 2));
+      else if (flags.format === 'github') console.log(annotations(report));
       else if (!flags.quiet) {
         console.log(`PramanaSutra ${command}: ${report.inventory.fileCount} file(s), ${report.inventory.testFiles.length} test file(s), ${report.findings.length} finding(s). Gate: ${report.releaseGate.decision}. Tests executed by this tool: NO. Evidence: ${report.releaseGate.evidenceState}.\n${outputs.length?'Reports (Markdown, HTML, JSON, SARIF): '+outputs.join(', '):'Reports not written (--no-report or --json without --out).'}`);
         if (flags.changed && report.impact?.suggestedCommand) {
@@ -338,7 +508,7 @@ export function main(rawArgs=process.argv.slice(2)) {
     }
     throw new Error(`Unknown command: ${words.join(' ')}.${suggest(command)}`);
   } catch(err) {
-    console.error(`PramanaSutra error: ${err.message}`);
+    console.error(`PramanaSutra error: ${err.message} ${errorFooter(err.message)}`);
     return 1;
   }
 }

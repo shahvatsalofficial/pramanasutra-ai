@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) Vatsal Shah
+# pre-commit (https://pre-commit.com). A fast static scan before each push. It never runs your tests.
+# Exit 3 means no evidence file was given, which is expected here. Only exit 1 (error) and 2 (NO_GO) stop the push. Needs a POSIX shell.
+repos:
+  - repo: local
+    hooks:
+      - id: pramanasutra-scan
+        name: PramanaSutra scan
+        entry: sh -c 'npx --yes pramanasutra@0.8.0 scan --path . --changed --no-report --quiet; c=$?; test $c -eq 0 -o $c -eq 3'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

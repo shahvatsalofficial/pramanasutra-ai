@@ -1,0 +1,1 @@
+{ "schemaVersion": "1.0.0", "preset": "regulated", "waivers": [ {"rule":"FOCUSED_TEST","path":"tests/legacy/**","reason":"Legacy suite is being rewritten in Q1","owner":"qa-team","expires":"2027-03-31"} ], "baseline": ".pramanasutra/baseline-findings.json" }

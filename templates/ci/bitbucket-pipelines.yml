@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) Vatsal Shah
+# Bitbucket Pipelines.
+image: node:24
+pipelines:
+  default:
+    - step:
+        name: PramanaSutra release check
+        script:
+          - npx --yes pramanasutra@0.8.0 release-check --path . --evidence evidence.json --format junit --out pramanasutra-reports
