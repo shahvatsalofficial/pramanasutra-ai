@@ -54,7 +54,7 @@ inputs:
     required: false
     default: "false"
   github-token:
-    description: Token used only when comment is true. Pass the workflow github.token. The job needs pull-requests: write.
+    description: "Token used only when comment is true. Pass the workflow github.token. The job needs pull-requests write permission."
     required: false
     default: ""
 runs:
