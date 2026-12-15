@@ -434,8 +434,9 @@ test('history: a huge finding list is capped so one run stays under the size bud
   const report = fakeReport();
   report.findings = Array.from({ length: 5000 }, (_, i) => ({ ...report.findings[0], id: `PS-X-${String(i).padStart(12, '0')}`, evidence: { path: `p/${'d'.repeat(200)}${i}.js`, line: i } }));
   const file = recordRun(folder, report, { now: NOW });
-  assert.ok(fs.statSync(file).size <= 256_000);
-  const run1 = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const body = fs.readFileSync(file);
+  assert.ok(body.length <= 256_000);
+  const run1 = JSON.parse(body.toString('utf8'));
   assert.equal(run1.findingsTruncated, true);
   assert.ok(run1.findings.length <= 500);
   assert.equal(check(schemaOf('run-history-1.0.0.schema.json'), run1).length, 0);

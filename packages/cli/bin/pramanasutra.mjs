@@ -165,9 +165,9 @@ export function main(rawArgs=process.argv.slice(2)) {
       const proposal = proposeConfig(root);
       const target = flags.out ? path.resolve(flags.out) : null;
       if (!target) { console.log(JSON.stringify(proposal, null, 2)); return 0; }
-      if (fs.existsSync(target) && !flags.force) throw new Error(`${flags.out} already exists. Review the proposal with config init (no --out), or pass --force`);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, `${JSON.stringify(proposal, null, 2)}\n`);
+      try { fs.writeFileSync(target, `${JSON.stringify(proposal, null, 2)}\n`, { flag: flags.force ? 'w' : 'wx' }); }
+      catch (e) { if (e.code === 'EEXIST') throw new Error(`${flags.out} already exists. Review the proposal with config init (no --out), or pass --force`); throw e; }
       console.log(`Wrote ${flags.out}. Review it before you commit it.`);
       return 0;
     }
