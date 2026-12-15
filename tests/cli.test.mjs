@@ -905,7 +905,7 @@ test('consumer action pins setup-node and allowlists commands', () => {
   assert.match(source, /run: \| # zizmor: ignore\[adhoc-packages\]/);
   assert.match(source, /doctor\|scan\|release-check\|ingest/);
   const example = fs.readFileSync(path.join(root, 'examples', 'workflows', 'pramanasutra.yml'), 'utf8');
-  assert.match(example, /shahvatsalofficial\/pramanasutra-ai\/\.github\/actions\/pramanasutra@v0\.7\.3/);
+  assert.match(example, /shahvatsalofficial\/pramanasutra-ai\/\.github\/actions\/pramanasutra@v0\.8\.0/);
   assert.match(example, /command: doctor/);
 });
 

@@ -11,7 +11,7 @@ export { loadPolicy, policyFromObject, DEFAULT_POLICY } from './policy.mjs';
 export { loadEvidence, validateEvidence } from './evidence.mjs';
 export { discoverConfig, validateConfig, applyConfig, PRESETS } from './config.mjs';
 export { markdown, html, sarif } from './report.mjs';
-export { junit, codeQuality, annotations, stepSummary } from './formats.mjs';
+export { junit, codeQuality, annotations, stepSummary, sonar, commentBody } from './formats.mjs';
 export { passport, verifyPassport, diffPassports } from './passport.mjs';
 export { attestBytes, signEvidence, verifyAttestation } from './attest.mjs';
 export { ingestText } from './ingest.mjs';

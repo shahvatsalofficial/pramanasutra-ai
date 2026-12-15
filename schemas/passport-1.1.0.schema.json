@@ -19,6 +19,7 @@
     "findingIds": { "type": "array", "items": { "type": "string" } },
     "intel": { "type": ["object", "null"] },
     "lockfileSha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "sbomSha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
     "rollbackPlan": { "type": ["string", "null"] },
     "approvals": { "type": "array", "maxItems": 20, "items": { "type": "object", "required": ["name", "at"], "properties": { "name": { "type": "string" }, "note": { "type": "string" }, "at": { "type": "string" } } } },
     "evidence": { "type": "object" },

@@ -3,7 +3,7 @@
 //
 // Times one scan plus the per-package gate on a SYNTHETIC monorepo. The tree is generated, not a real project.
 // Usage: node scripts/bench-workspaces.mjs [files] [packages]
-// The scanner stops at 20000 files, so a larger request is clamped and the output says so.
+// The scanner stops at 50000 files, so a larger request is clamped and the output says so.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,8 +12,8 @@ import { scanProject } from '../packages/cli/lib/scanner.mjs';
 import { DEFAULT_POLICY } from '../packages/cli/lib/policy.mjs';
 import { gateWorkspaces } from '../packages/cli/lib/workspaces.mjs';
 
-const CAP = 20000;
-const requested = Math.min(Math.max(Number.parseInt(process.argv[2] || '20000', 10) || 20000, 100), 200000);
+const CAP = 50000;
+const requested = Math.min(Math.max(Number.parseInt(process.argv[2] || '50000', 10) || 50000, 100), 200000);
 const packages = Math.min(Math.max(Number.parseInt(process.argv[3] || '50', 10) || 50, 1), 500);
 const files = Math.min(requested, CAP - 100);
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pramanasutra-bench-'));
@@ -39,7 +39,7 @@ try {
     synthetic: true,
     requestedFiles: requested,
     filesScanned: report.inventory.fileCount,
-    clampedToScannerCap: requested > files,
+    clampedToScannerCap: requested > CAP || report.inventory.fileCount >= CAP,
     packages: doc.packages.length,
     scanMs: Math.round(t1 - t0),
     perPackageGateMs: Math.round(t2 - t1),

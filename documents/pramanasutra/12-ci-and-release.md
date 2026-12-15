@@ -30,7 +30,7 @@ A separate `macos-14` workflow was tried on the 0.3.0 push. Run [42098256304](ht
 
 `scripts/ci-gate.mjs`:
 
-1. Runs `node --test --test-reporter=tap` on `tests/cli.test.mjs`, `tests/release-pack.test.mjs`, and `tests/intel.test.mjs`.
+1. Runs `node --test --test-reporter=tap` on `tests/cli.test.mjs`, `tests/release-pack.test.mjs`, `tests/intel.test.mjs`, and `tests/release-workflow.test.mjs`.
 2. Reads pass, fail, and skipped counts from that TAP report with `ingestText`.
 3. If it cannot read them, exits 1. It does not invent a passing evidence file.
 4. Writes a temporary evidence file with `source: ci-ingested` and those counts. When `GITHUB_REPOSITORY`, `GITHUB_SHA`, `GITHUB_RUN_ID` and `GITHUB_WORKFLOW` are all set, it also writes `github` with those four strings. The report then says `ci-environment`. That is not a signature. A checkout outside Actions omits `github`, and the report says `unbound`.
@@ -46,7 +46,7 @@ Copy `examples/workflows/pramanasutra.yml` to `.github/workflows/pramanasutra.ym
 `doctor` exits 0 when Node is new enough. `scan` and `release-check` exit 2 for `NO_GO` and 3 for `REVIEW_REQUIRED`. Without an evidence file you produced, the gate stays in review and the step fails. Pass `evidence` only for a file your own test job wrote. Do not point it at a fixture from this repository.
 
 ```yaml
-- uses: shahvatsalofficial/pramanasutra-ai/.github/actions/pramanasutra@v0.7.3
+- uses: shahvatsalofficial/pramanasutra-ai/.github/actions/pramanasutra@v0.8.0
   with:
     version: "0.7.3"
     command: release-check
@@ -108,6 +108,8 @@ Deploy and tag signing are not implemented. `publish.yml` passes `--provenance` 
 
 `templates/ci/` holds copy-paste files for GitLab CI, Azure Pipelines, Jenkins, CircleCI, Bitbucket Pipelines, pre-commit, Lefthook and Husky. Each pins `pramanasutra@0.8.0`. The hook templates treat exit code 3 (no evidence supplied) as fine and stop only on an error or NO_GO.
 
-The composite Action accepts `report-format` (`json`, `sarif`, `md`, `junit`, `codequality`, `github`), `hygiene` and `summary`. These need pramanasutra 0.8.0 or newer, so set `version` to match. `github` prints workflow annotations, capped at ten per level.
+The composite Action accepts `report-format` (`json`, `sarif`, `md`, `junit`, `codequality`, `github`, `sonar`, `comment`), `hygiene`, `summary`, `comment` and `github-token`. `sonar` and `comment` need pramanasutra 0.8.1 or newer. `comment: true` posts one pull-request comment and skips a fork. The job that sets `comment` needs `pull-requests: write`. `github` prints workflow annotations, capped at ten per level.
+
+`packaging/Dockerfile` builds an offline image (`node:24.15.0-bookworm-slim`, user id 10001) and `.github/workflows/docker.yml` runs `doctor` in it. That workflow is not a required check. Homebrew, Scoop, winget and a single executable are not published.
 
 `.github/workflows/release-passport.yml` runs on a published GitHub release, runs the gate, and uploads `passport.json`, `passport.html` and `passport-badge.svg` to that release. The passport is a local summary with a digest. It is not a deploy order, and the optional signature is an Ed25519 key you supply. `ROLLBACK.md` says what to do when a release is bad: deprecate, never unpublish, revert by pull request.

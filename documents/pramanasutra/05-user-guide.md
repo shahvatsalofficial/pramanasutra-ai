@@ -151,11 +151,23 @@ The report will say how many paths were excluded. If you exclude your real tests
 
 Removing `.only` without running the suite only clears the static finding. Without evidence the gate becomes `REVIEW_REQUIRED`, which is still not ready. That is the correct outcome.
 
-## Config, hygiene and history (0.8.0)
+## Configure the gate
 
-`pramanasutra config init --preset balanced` writes `pramanasutra.config.json`. Presets are `startup`, `balanced`, `oss-maintainer`, `strict` and `regulated`. Unknown keys fail. `--policy` still wins, and `--no-config` ignores the file.
+`pramanasutra config init --preset balanced` writes `pramanasutra.config.json`. Unknown keys fail. `--policy` still wins, and `--no-config` ignores the file. A nested package config is used for that package when `workspaces` runs.
 
-`--hygiene` adds release checks (version versus CHANGELOG, tag, README version, lockfile, license, rollback note). `--history` stores a short run summary in the project. `pramanasutra explain FOCUSED_TEST` and `pramanasutra explain PS-E001` print the rule or the error. The full command list is in [CLI and reports](06-cli-and-reports.md).
+| Preset | What it changes from the default policy |
+|---|---|
+| `startup` | `requireCi` and `requireLicense` are false. |
+| `balanced` | No extra flags. This is the default policy with a name. |
+| `oss-maintainer` | `blockOnSkippedTests` and `blockOnHygiene` are true. |
+| `strict` | Those two, plus `blockOnTestCountDrop` and `blockOnFlakyPass`. |
+| `regulated` | Strict, plus line coverage 80, branch coverage 70, skip age 14 days, intel age 3 days. |
+
+A waiver needs a rule, a path glob, a reason of 10 to 500 characters, an owner and an expiry within 366 days.
+
+## Config, hygiene and history (0.8.1)
+
+`--hygiene` adds release checks: version versus CHANGELOG, tag, README version, lockfile, license, rollback note, runbook, `engines.node` (missing, `*`, `latest` or `current` fails), and a Breaking heading on a version that is not a major bump. `--history` stores a short run summary in the project. `pramanasutra explain FOCUSED_TEST` and `pramanasutra explain PS-E001` print the rule or the error. The full command list is in [CLI and reports](06-cli-and-reports.md).
 
 ## When something fails
 

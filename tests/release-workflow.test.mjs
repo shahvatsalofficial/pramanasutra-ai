@@ -17,12 +17,12 @@ import { fileURLToPath } from 'node:url';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
 import { loadPolicy, DEFAULT_POLICY } from '../packages/cli/lib/policy.mjs';
 import { validateConfig, discoverConfig, applyConfig, createBaseline, globToRegExp, PRESETS } from '../packages/cli/lib/config.mjs';
-import { hygieneChecks, topChangelogVersion, draftNotes } from '../packages/cli/lib/hygiene.mjs';
+import { hygieneChecks, topChangelogVersion, breakingWithoutMajor, draftNotes } from '../packages/cli/lib/hygiene.mjs';
 import { recordRun, listRuns, compareRuns, compareText, sparkline, trendOf, summarizeRun, RUN_DIR } from '../packages/cli/lib/history.mjs';
 import { detectWorkspaces, gateWorkspaces, ownersFor, readCodeowners, expandPatterns, workspaceMarkdown } from '../packages/cli/lib/workspaces.mjs';
 import { explain, classifyError, errorFooter, ERRORS, ruleCatalog, nearRules } from '../packages/cli/lib/catalog.mjs';
 import { runDoctor } from '../packages/cli/lib/doctor.mjs';
-import { junit, codeQuality, annotations, stepSummary } from '../packages/cli/lib/formats.mjs';
+import { junit, codeQuality, annotations, stepSummary, sonar, commentBody } from '../packages/cli/lib/formats.mjs';
 import { passport, verifyPassport, diffPassports, badgeSvg, badgeEndpoint, passportHtml } from '../packages/cli/lib/passport.mjs';
 import { migrateDocument } from '../packages/cli/lib/migrate.mjs';
 import { validateEvidence } from '../packages/cli/lib/evidence.mjs';
@@ -55,6 +55,7 @@ function clean(folder) {
   put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"Apache-2.0","engines":{"node":">=20"}}\n');
   put(folder, 'CHANGELOG.md', '# Changelog\n\n## 1.2.3 - 2026-12-01\n\n- First.\n');
   put(folder, 'ROLLBACK.md', 'Roll back by publishing the previous version.\n');
+  put(folder, 'RUNBOOK.md', 'When a release is bad, follow ROLLBACK.md. Do not unpublish.\n');
 }
 function evidenceFile(folder) {
   const file = path.join(folder, 'ev.json');
@@ -287,11 +288,23 @@ test('hygiene: version, changelog, tag and README pin checks', () => temp((folde
   assert.deepEqual(hy(folder), []);
   assert.equal(topChangelogVersion('## v2.0.0-rc.1 - x'), '2.0.0-rc.1');
   assert.equal(topChangelogVersion('nothing'), null);
+  put(folder, 'CHANGELOG.md', '## 1.2.3 - 2026-12-01\n\n### Breaking\n\n- Removed the old flag.\n');
+  assert.equal(breakingWithoutMajor(fs.readFileSync(path.join(folder, 'CHANGELOG.md'), 'utf8'), '1.2.3'), true);
+  assert.deepEqual(hy(folder), ['HYG_BREAKING_WITHOUT_MAJOR']);
+  put(folder, 'package.json', '{"name":"demo","version":"2.0.0","license":"Apache-2.0","engines":{"node":">=20"}}\n');
+  put(folder, 'README.md', 'Install demo@2.0.0 now.\n');
+  put(folder, 'CHANGELOG.md', '## 2.0.0 - 2026-12-01\n\n### Breaking\n\n- Removed the old flag.\n');
+  assert.equal(breakingWithoutMajor(fs.readFileSync(path.join(folder, 'CHANGELOG.md'), 'utf8'), '2.0.0'), false);
+  assert.deepEqual(hy(folder), []);
+  put(folder, 'package.json', '{"name":"demo","version":"2.0.0","license":"Apache-2.0","engines":{"node":"*"}}\n');
+  assert.deepEqual(hy(folder), ['HYG_ENGINES_UNPINNED']);
+  fs.rmSync(path.join(folder, 'RUNBOOK.md'));
+  assert.ok(hy(folder).includes('HYG_NO_RUNBOOK'));
 }));
 
 test('hygiene: lockfile present and in step with package.json', () => temp((folder) => {
   clean(folder);
-  put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"Apache-2.0","dependencies":{"left-pad":"1.0.0"}}');
+  put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"Apache-2.0","engines":{"node":">=20"},"dependencies":{"left-pad":"1.0.0"}}');
   assert.deepEqual(hy(folder), ['HYG_NO_LOCKFILE']);
   put(folder, 'package-lock.json', JSON.stringify({ packages: { '': { dependencies: { 'left-pad': '1.0.0' } } } }));
   assert.deepEqual(hy(folder), []);
@@ -304,11 +317,11 @@ test('hygiene: lockfile present and in step with package.json', () => temp((fold
 
 test('hygiene: license text must agree with package.json', () => temp((folder) => {
   clean(folder);
-  put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"MIT"}');
+  put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"MIT","engines":{"node":">=20"}}');
   assert.deepEqual(hy(folder), ['HYG_LICENSE_MISMATCH']);
   put(folder, 'LICENSE', 'MIT License\n\nPermission is hereby granted, free of charge, to any person\n');
   assert.deepEqual(hy(folder), []);
-  put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"UNLICENSED"}');
+  put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"UNLICENSED","engines":{"node":">=20"}}');
   assert.deepEqual(hy(folder), []);
 }));
 
@@ -330,7 +343,7 @@ test('hygiene: a service needs a health endpoint or probe', () => temp((folder) 
   put(folder, 'Dockerfile', `FROM node:20@sha256:${'b'.repeat(64)}\nEXPOSE 8080\nHEALTHCHECK CMD node probe.js\n`);
   assert.deepEqual(hy(folder), []);
   fs.rmSync(path.join(folder, 'Dockerfile'));
-  put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"Apache-2.0","dependencies":{"express":"4.0.0"}}');
+  put(folder, 'package.json', '{"name":"demo","version":"1.2.3","license":"Apache-2.0","engines":{"node":">=20"},"dependencies":{"express":"4.0.0"}}');
   put(folder, 'yarn.lock', 'x');
   put(folder, 'src/app.js', 'app.get("/healthz", (req, res) => res.send("ok"));\n');
   assert.deepEqual(hy(folder), []);
@@ -512,6 +525,10 @@ test('workspaces: detects npm, pnpm, lerna, go, cargo, maven and gradle layouts'
     ['cargo', { 'Cargo.toml': '[workspace]\nmembers = ["crates/a", "crates/b"]\n', 'crates/a/x': '', 'crates/b/x': '' }, ['a', 'b']],
     ['maven', { 'pom.xml': '<project><modules><module>core</module><module>web</module></modules></project>', 'core/x': '', 'web/x': '' }, ['core', 'web']],
     ['gradle', { 'settings.gradle': "rootProject.name = 'r'\ninclude 'app', ':lib'\n", 'app/x': '', 'lib/x': '' }, ['app', 'lib']],
+    ['nx', { 'nx.json': '{}', 'apps/web/package.json': '{"name":"web"}' }, ['web']],
+    ['turbo', { 'turbo.json': '{}', 'packages/cli/package.json': '{"name":"cli"}' }, ['cli']],
+    ['bazel', { 'MODULE.bazel': 'module(name = "demo")\n', 'app/BUILD': 'filegroup(name = "app")\n' }, ['app']],
+    ['dotnet', { 'App.sln': 'Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "App", "src\\App\\App.csproj", "{11111111-1111-1111-1111-111111111111}"\n', 'src/App/App.csproj': '<Project></Project>' }, ['App']],
     [null, { 'package.json': '{"name":"single"}' }, []]
   ];
   for (const [tool, files, names] of cases) {
@@ -550,6 +567,11 @@ test('workspaces: a six-package monorepo gets a per-package decision, owners and
   assert.equal(doc.packages.find((p) => p.name === '@m/c').decision, 'NO_GO');
   assert.equal(doc.packages.find((p) => p.name === '@m/a').decision, 'READY_FOR_HUMAN_APPROVAL');
   assert.equal(doc.packages.find((p) => p.name === '@m/f').decision, 'REVIEW_REQUIRED');
+  assert.equal(doc.packages.find((p) => p.name === '@m/a').policy, 'recommended');
+  put(folder, 'packages/a/pramanasutra.config.json', '{"schemaVersion":"1.0.0","preset":"strict"}\n');
+  const nested = gateWorkspaces(folder, report, evidence, DEFAULT_POLICY, {});
+  assert.equal(nested.packages.find((p) => p.name === '@m/a').policy, 'strict');
+  assert.equal(nested.packages.find((p) => p.name === '@m/b').policy, 'recommended');
   assert.deepEqual(doc.packages.find((p) => p.name === '@m/c').owners, ['@team-c']);
   assert.deepEqual(doc.packages.find((p) => p.name === '@m/a').owners, ['@team-a', '@team-a2']);
   assert.match(workspaceMarkdown(doc), /Roll-up decision: \*\*NO_GO\*\*/);
@@ -700,6 +722,20 @@ test('annotations escape workflow-command characters and stay under the per-step
   const capped = annotations(big).split('\n');
   assert.equal(capped.length, 11);
   assert.match(capped[10], /15 more finding\(s\)/);
+});
+
+test('sonar generic issues and the pull-request comment body', () => {
+  const report = fakeReport();
+  const doc = sonar(report);
+  assert.equal(doc.issues.length, 3);
+  assert.equal(doc.issues[0].engineId, 'pramanasutra');
+  assert.equal(doc.issues[0].severity, 'CRITICAL');
+  assert.equal(doc.issues[0].primaryLocation.filePath, 'tests/a,b:c.test.js');
+  assert.equal(doc.issues[2].primaryLocation.filePath, 'pramanasutra-repository-root');
+  const body = commentBody({ ...report, trend: { runs: 2, decision: '▁█', findings: '█▁' } });
+  assert.match(body, /## Trend/);
+  assert.match(body, /Decision `▁█`/);
+  assert.equal(commentBody(report).includes('## Trend'), false);
 });
 
 test('step summary escapes table characters', () => {

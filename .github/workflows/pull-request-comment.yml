@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) Vatsal Shah
+# Posts one comment from the local CLI. Fork pull requests are skipped.
+name: Pull request comment
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: comment-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  comment:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Write the comment body
+        run: |
+          set +e
+          node packages/cli/bin/pramanasutra.mjs scan --path . --format comment --no-report --quiet --hygiene > "$RUNNER_TEMP/pramanasutra-comment.md"
+          code=$?
+          set -e
+          if [ "$code" -eq 1 ]; then exit 1; fi
+          test -s "$RUNNER_TEMP/pramanasutra-comment.md"
+      - name: Post or update one comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          marker="<!-- pramanasutra-comment -->"
+          { printf '%s\n' "$marker"; cat "$RUNNER_TEMP/pramanasutra-comment.md"; } > "$RUNNER_TEMP/with-marker.md"
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --jq "map(select(.body | startswith(\"<!-- pramanasutra-comment -->\"))) | .[0].id // empty")
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -f body="$(cat "$RUNNER_TEMP/with-marker.md")"
+          else
+            gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/with-marker.md"
+          fi
