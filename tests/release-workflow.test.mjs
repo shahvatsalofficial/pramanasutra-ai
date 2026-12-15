@@ -423,6 +423,13 @@ test('history: runs are written, pruned to the budget, compared and read back', 
   assert.deepEqual(listRuns(path.join(folder, 'missing')), []);
 }));
 
+test('history: two runs recorded at the same millisecond both stay on disk', () => temp((folder) => {
+  const report = fakeReport();
+  recordRun(folder, report, { now: NOW });
+  recordRun(folder, report, { now: NOW });
+  assert.equal(fs.readdirSync(path.join(folder, ...RUN_DIR)).length, 2);
+}));
+
 test('history: a huge finding list is capped so one run stays under the size budget', () => temp((folder) => {
   const report = fakeReport();
   report.findings = Array.from({ length: 5000 }, (_, i) => ({ ...report.findings[0], id: `PS-X-${String(i).padStart(12, '0')}`, evidence: { path: `p/${'d'.repeat(200)}${i}.js`, line: i } }));

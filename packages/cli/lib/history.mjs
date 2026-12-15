@@ -14,10 +14,10 @@ import { readRegular } from './evidence.mjs';
 export const RUN_DIR = ['.pramanasutra', 'history', 'runs'];
 const MAX_RUN_BYTES = 256_000;
 const MAX_FINDINGS = 500;
-const NAME = /^\d{8}T\d{6}Z-[0-9a-f]{7,40}\.json$|^\d{8}T\d{6}Z-nogit\.json$/;
+const NAME = /^\d{8}T\d{6}(?:\d{3})?Z-(?:[0-9a-f]{7,40}|nogit)\.json$/;
 const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'];
 
-function stamp(date) { return date.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); }
+function stamp(date) { return date.toISOString().replace(/[-:]/g, '').replace('.', ''); }
 
 /** Builds the small summary that is stored for one run. */
 export function summarizeRun(report, now = new Date()) {
@@ -63,8 +63,13 @@ export function recordRun(root, report, { now = new Date(), keep = 50 } = {}) {
   const dir = path.join(root, ...RUN_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const sha = run.commit && /^[0-9a-f]{7,40}$/.test(run.commit) ? run.commit.slice(0, 12) : 'nogit';
-  const file = path.join(dir, `${stamp(now)}-${sha}.json`);
-  fs.writeFileSync(file, text, { flag: 'w' });
+  let file = null;
+  for (let n = 0; n < 50; n++) {
+    const candidate = path.join(dir, `${stamp(new Date(now.getTime() + n))}-${sha}.json`);
+    try { fs.writeFileSync(candidate, text, { flag: 'wx' }); file = candidate; break; }
+    catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  if (!file) throw new Error('Could not write a unique history file.');
   const names = fs.readdirSync(dir).filter((name) => NAME.test(name)).sort();
   for (const old of names.slice(0, Math.max(0, names.length - keep))) fs.rmSync(path.join(dir, old), { force: true });
   return file;

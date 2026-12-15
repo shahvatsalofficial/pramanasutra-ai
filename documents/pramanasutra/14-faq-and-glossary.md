@@ -96,6 +96,10 @@ Not as far as this project claims, and no clearance search has been completed. D
 | Focused test | A declaration that runs a subset (`.only`, `fit`, `fdescribe`) |
 | Base name | The last segment of the scanned directory. The report does not store the full path |
 
+## Can I waive a finding?
+
+Yes, in `pramanasutra.config.json`. A waiver needs a rule, a path glob, a reason of 10 to 500 characters, an owner, and an expiry date within 366 days. An expired waiver becomes a medium `WAIVER_EXPIRED` finding. A waiver cannot set `allowAutomatedDeployment` to true and cannot set `manualApprovalsRequired` to false. Unknown rules are rejected.
+
 ## Error codes
 
 Every error ends with a code and a link to this section. Run `pramanasutra explain <code>` for the same text offline. The first matching code wins and `PS-E000` is the catch-all.
