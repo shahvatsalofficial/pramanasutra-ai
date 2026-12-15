@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) Vatsal Shah
+# GitLab CI. Copy these lines into your .gitlab-ci.yml.
+# The Code Quality report shows findings in the merge request. Nothing is uploaded anywhere else.
+pramanasutra:
+  image: node:24
+  stage: test
+  script:
+    - npx --yes pramanasutra@0.8.0 release-check --path . --evidence evidence.json --format codequality --out pramanasutra-reports
+  artifacts:
+    when: always
+    paths:
+      - pramanasutra-reports/
+    reports:
+      codequality: pramanasutra-reports/report.codequality.json

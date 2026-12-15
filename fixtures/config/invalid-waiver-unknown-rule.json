@@ -1,0 +1,1 @@
+{ "schemaVersion": "1.0.0", "waivers": [{"rule":"NOT_A_RULE","path":"**","reason":"Rule does not exist","owner":"a","expires":"2027-03-31"}] }

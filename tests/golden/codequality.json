@@ -1,0 +1,38 @@
+[
+  {
+    "description": "Focused <test> & \"more\"",
+    "check_name": "FOCUSED_TEST",
+    "fingerprint": "ac0f9dffca09ce54bcfd0b461ee0466f4fb739b4f22ddc64002d3e5fbf3f77a1",
+    "severity": "critical",
+    "location": {
+      "path": "tests/a,b:c.test.js",
+      "lines": {
+        "begin": 4
+      }
+    }
+  },
+  {
+    "description": "Skipped",
+    "check_name": "SKIPPED_TEST",
+    "fingerprint": "4cd778b26efeaf6c3a26d27d28d9f84c2c2348fe6c7da0b54d1c2056882b212b",
+    "severity": "minor",
+    "location": {
+      "path": "tests/b.test.js",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "description": "No CI\n100%",
+    "check_name": "NO_CI",
+    "fingerprint": "ef156924efdc151c245cd96e141d731be1fe9d3de788686cdff0a77a9507b5fd",
+    "severity": "major",
+    "location": {
+      "path": "pramanasutra-repository-root",
+      "lines": {
+        "begin": 1
+      }
+    }
+  }
+]

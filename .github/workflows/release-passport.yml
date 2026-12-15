@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) Vatsal Shah
+name: Release passport
+# Builds the release passport for a published release and attaches it as release assets.
+# The passport is an unsigned local summary of this repository's own gate run. It is not a deploy order.
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: passport-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  passport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Needed only to attach files to the release this run belongs to.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - name: Gate this repository and write the passport
+        env:
+          PRAMANASUTRA_PASSPORT_DIR: ${{ runner.temp }}/passport
+        run: npm run gate
+      - name: Attach the passport to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          PASSPORT_DIR: ${{ runner.temp }}/passport
+        run: >-
+          gh release upload "$RELEASE_TAG"
+          "$PASSPORT_DIR/passport.json"
+          "$PASSPORT_DIR/passport.html"
+          "$PASSPORT_DIR/passport-badge.svg"
+          --repo "$GITHUB_REPOSITORY" --clobber

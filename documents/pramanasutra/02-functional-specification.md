@@ -68,10 +68,14 @@ A repository that contains labeled bad examples (this one does) lists them in `.
 ## Out of scope
 
 - Replacing Jest, pytest, JUnit, Playwright or a CI provider.
-- Mutating the scanned project. The only writes are the report directory, and `init` into the target the user named.
-- Secret detection, dependency CVE scanning, SBOM, provenance attestations, SLSA.
-- Deciding production rollout, feature flags, or customer communication.
+- Running the target project's tests. The only subprocess is read-only `git`.
+- Deciding production rollout or customer communication. A passport is a local summary, not a deploy order.
 - Legal conclusions about the user's product. See [Legal](10-legal-and-compliance.md).
+- Sigstore, `verify --github`, and GitHub artifact attestations. Evidence signing is a local hash or an Ed25519 key you supply.
+
+## Writes the tool can make
+
+Default `scan` and `release-check` write the report directory only. These commands write only when you ask: `init` into the target you named, `config init` and `baseline create` into the project, `--history` under `.pramanasutra/history/runs/`, and `passport` to the paths you pass. Secret, cloud and SBOM checks stay on the opt-in intel commands. They are not part of a default scan.
 
 ## Policies shipped in the box
 
@@ -83,7 +87,7 @@ Both set `allowAutomatedDeployment` to false. The loader will not accept true.
 
 ## User-visible errors
 
-Errors go to stderr as `PramanaSutra error: <message>` and exit 1. The message is the thrown error's message, not a stack, for the cases tests cover (missing path, bad evidence, bad policy, unknown option). A bug that throws an unexpected exception is also caught and printed as that one line, which hides the stack from the user. Maintainers reproduce with the unit suite.
+Errors go to stderr as `PramanaSutra error: <message> [PS-Exxx]` and exit 1. The code is `PS-E000` through `PS-E014`. The line also points at the docs. The message is the thrown error's message, not a stack, for the cases tests cover (missing path, bad evidence, bad policy, unknown option). A bug that throws an unexpected exception is also caught and printed as that one line, which hides the stack from the user. Maintainers reproduce with the unit suite.
 
 ## Acceptance of the documentation itself
 

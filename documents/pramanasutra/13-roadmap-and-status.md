@@ -127,3 +127,9 @@ These README-level packages exist as notes only. The CLI does not import them.
 | Claude Code, Cursor, Codex, Copilot, Gemini CLI | Copy paths implemented. Behavior not verified |
 
 Older handbook pages under `docs/handbook/*.md` are earlier write-ups. The numbered files in this folder are the ones to update.
+
+## Implemented in 0.8.0
+
+Config and presets, waivers and baselines, release-hygiene checks, run history and compare, Release Passport 1.1.0, workspace gating, JUnit, Code Quality and annotation output, CI templates, the programmatic API, JSON Schemas, `migrate`, `doctor`, `explain` and error codes.
+
+Still open: a 50,000-file timing (the scanner stops at 20,000), a code-scanning demo repository, a pull request comment, and Docker, Homebrew, Scoop, winget or single-binary channels. OpenSSF Gold is not earned.

@@ -105,6 +105,13 @@ export function markdown(report) {
   for (const f of report.findings) {
     L.push(`### ${escMd(f.title)}`, '', `- **Rule:** ${codeSpan(f.ruleId)} | **Severity:** ${f.severity} | **Confidence:** ${f.confidence} | **Status:** ${f.status}`, `- **Where:** ${codeSpan(loc(f))}`, `- **Why it matters:** ${escMd(f.description)}`, `- **Fix:** ${escMd(f.recommendation)}`, '');
   }
+  if (report.waived && report.waived.length) {
+    L.push('## Waived findings', '', `These findings were waived by ${escMd(report.config.file)}. Each waiver has an owner, a reason and an expiry date. They stay listed so a reviewer can see them.`, '', '| Rule | Where | Owner | Expires | Reason |', '|---|---|---|---|---|');
+    for (const w of report.waived) L.push(`| ${codeSpan(w.ruleId)} | ${codeSpan(`${w.path}${w.line ? ':' + w.line : ''}`)} | ${escMd(w.owner)} | ${escMd(w.expires)} | ${escMd(w.reason)} |`);
+    L.push('');
+  }
+  if (report.baselined && report.baselined.length) L.push('## Baselined findings', '', `${report.baselined.length} finding(s) match the baseline named in ${escMd(report.config.file)}${report.config.baselineReason ? ` (${escMd(report.config.baselineReason)})` : ''}. They do not count against the gate. New findings do.`, '');
+  if (report.trend) L.push('## Trend', '', `Last ${report.trend.runs} recorded run(s). Decision \`${report.trend.decision}\` (low is NO_GO, high is ready). Findings \`${report.trend.findings}\`.${report.trend.coverageLines ? ` Line coverage \`${report.trend.coverageLines}\`.` : ''}`, '');
   L.push('## Test files seen', '');
   L.push(...listOrNote(report.inventory.testFiles, 'None. Either there are no tests, or they use a naming convention this scanner does not recognise.'));
   L.push('## CI workflows seen', '');
@@ -178,6 +185,9 @@ ${gate ? `<section class="card banner ${e(gate.decision)}" role="status"><p clas
 <h2>Supplied test evidence</h2><div class="card">${evidence}</div>
 <h2>Findings at a glance</h2>${report.findings.length ? `<div class="card" style="overflow-x:auto"><table><thead><tr><th scope="col">Severity</th><th scope="col">Rule</th><th scope="col">Where</th><th scope="col">Fix</th></tr></thead><tbody>${glance}</tbody></table></div>` : '<p class="card">No static issues detected. This does <strong>not</strong> mean the project is release-ready; other checks were not run.</p>'}
 <h2>Findings</h2>${cards || '<p class="card">None.</p>'}
+${report.waived && report.waived.length ? `<h2>Waived findings</h2><div class="card" style="overflow-x:auto"><p>Waived by ${e(report.config.file)}. Each waiver has an owner, a reason and an expiry date.</p><table><thead><tr><th scope="col">Rule</th><th scope="col">Where</th><th scope="col">Owner</th><th scope="col">Expires</th><th scope="col">Reason</th></tr></thead><tbody>${report.waived.map((w) => row([`<code>${e(w.ruleId)}</code>`, `<code>${e(`${w.path}${w.line ? ':' + w.line : ''}`)}</code>`, e(w.owner), e(w.expires), e(w.reason)])).join('')}</tbody></table></div>` : ''}
+${report.baselined && report.baselined.length ? `<h2>Baselined findings</h2><div class="card"><p>${e(report.baselined.length)} finding(s) match the baseline named in ${e(report.config.file)}. They do not count against the gate. New findings do.</p></div>` : ''}
+${report.trend ? `<h2>Trend</h2><div class="card"><p>Last ${e(report.trend.runs)} recorded run(s). Decision <code aria-label="decision history">${e(report.trend.decision)}</code> (low is NO_GO, high is ready). Findings <code aria-label="finding count history">${e(report.trend.findings)}</code>.${report.trend.coverageLines ? ` Line coverage <code aria-label="coverage history">${e(report.trend.coverageLines)}</code>.` : ''}</p></div>` : ''}
 <h2>Test files seen</h2><div class="card">${fileList(report.inventory.testFiles, 'None. Either there are no tests, or they use a naming convention this scanner does not recognise.')}</div>
 <h2>CI workflows seen</h2><div class="card">${fileList(report.inventory.ciWorkflows, CI_NONE)}</div>
 ${Array.isArray(report.inventory.changedFiles) ? `<h2>Changed files</h2><div class="card"><p>These names came from git diff. They are not a list of tests to run.</p>${fileList(report.inventory.changedFiles, 'git reported no changed files.')}</div>` : ''}

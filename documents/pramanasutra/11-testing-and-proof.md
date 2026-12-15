@@ -20,6 +20,14 @@ node scripts/generate-proof.mjs
 
 The sample reports pin `generatedAt` to `2026-11-06T00:00:00.000Z` so a review is not a wall of timestamp noise. The test-results file is not pinned. It is the command output.
 
+## Release workflow in 0.8.0
+
+`tests/release-workflow.test.mjs` covers config presets, waivers, the baseline, each hygiene check, history prune and compare, workspace gating on a six-package fixture, passport digest, verify, diff and badge, JUnit, code quality and annotation output, the programmatic API, `migrate`, `doctor` and the error codes. Golden files live in `tests/golden/`. JSON Schemas live in `schemas/`.
+
+On 2026-12-15, `npm test` reported 161 pass and 0 fail. Coverage on that run was 94.53% lines, 81.45% branches and 95.68% functions, above the floors of 90, 70 and 85. `scripts/bench-workspaces.mjs` on a generated tree of 19,951 files and 50 packages took 61,599 ms to scan and 87 ms to gate packages, on Node v24.15.0, win32 x64. That tree is synthetic. The scanner stops at 20,000 files. It is not a 50,000-file result and not a promise for another machine.
+
+`node scripts/ci-gate.mjs` on the same day ended `READY_FOR_HUMAN_APPROVAL` with evidence passing (160 passed, 0 failed, 1 skipped). One medium `NETWORK_IN_UNIT` finding remained in `tests/intel.test.mjs`. It does not change the gate under the default policy.
+
 ## Intel corpus in 0.7.5
 
 `publish-check` is tested on a directory and on a `.tgz` built in the test. The tarball contains a `.env` and a source map with a credential-shaped string. Both findings are high, and the token is absent from the finding JSON. A clean `.tgz`, a bad checksum, a non-gzip `.tgz`, and a missing `.tgz` are also asserted. Cloud rules are read from `fixtures/intel/cloud/<provider>/<iac>/{bad,ok}.txt`, and `fixtures/intel/cloud/parity/` is the staging-versus-prod sample.

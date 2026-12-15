@@ -13,7 +13,7 @@ import zlib from 'node:zlib';
 import { verifySignedEvidence } from './attest.mjs';
 
 const BUNDLE_KEYS = new Set(['schemaVersion', 'generatedAt', 'sources', 'advisories', 'known', 'eol']);
-const SECRET_RULES = [
+export const SECRET_RULES = [
   { id: 'SECRET_AWS_ACCESS_KEY', re: /\bAKIA[0-9A-Z]{16}\b/ },
   { id: 'SECRET_GITHUB_PAT', re: /\bghp_[A-Za-z0-9]{36}\b/ },
   { id: 'SECRET_SLACK_TOKEN', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },

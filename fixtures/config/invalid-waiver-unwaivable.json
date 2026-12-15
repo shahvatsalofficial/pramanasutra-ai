@@ -1,0 +1,1 @@
+{ "schemaVersion": "1.0.0", "waivers": [{"rule":"PUBLISH_ENV","path":"**","reason":"Trying to waive a leak","owner":"a","expires":"2027-03-31"}] }

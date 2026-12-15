@@ -13,6 +13,16 @@ Source of the running tool: `packages/cli/`. Node.js ES modules. No `npm install
 | `packages/cli/lib/evidence.mjs` | Load and validate evidence. Classify it as absent, failing, inconclusive, unverified or passing |
 | `packages/cli/lib/policy.mjs` | Default policy and fail-closed loader |
 | `packages/cli/lib/report.mjs` | `markdown()`, `html()`, `writeReports()`. `escapeHtml` is exported and tested |
+| `packages/cli/lib/config.mjs` | Config discovery, presets, waivers, baseline |
+| `packages/cli/lib/hygiene.mjs` | Opt-in release-hygiene checks and `release-notes` draft |
+| `packages/cli/lib/history.mjs` | Run summaries, compare, trend |
+| `packages/cli/lib/workspaces.mjs` | One scan, then a gate per workspace package |
+| `packages/cli/lib/passport.mjs` | Release Passport 1.1.0, verify, diff, badge |
+| `packages/cli/lib/formats.mjs` | JUnit, GitLab code quality, GitHub annotations, job summary |
+| `packages/cli/lib/api.mjs` | Programmatic entry. `package.json` `main` points here |
+| `packages/cli/lib/catalog.mjs` | Rule catalogue and error codes `PS-E000` to `PS-E014` |
+| `packages/cli/lib/doctor.mjs` | Environment checks |
+| `packages/cli/lib/migrate.mjs` | Evidence 1.0.0 to 1.1.0. Other moves are refused |
 | `packages/cli/lib/installer.mjs` | Map of IDE directories and the copy routine |
 | `scripts/ci-gate.mjs` | Runs the unit tests, builds evidence from that output, release-checks this repo |
 | `scripts/generate-proof.mjs` | Regenerates sample reports, `proof/` and `documents/pramanasutra/audit` |
@@ -59,7 +69,7 @@ Adding `toolVersion` and `evidence` does not change `schemaVersion`. Consumers t
 
 | Field | Rule |
 |---|---|
-| `schemaVersion` | Must be `"1.0.0"` |
+| `schemaVersion` | Must be `"1.0.0"` or `"1.1.0"` |
 | `source` | `local-executed`, `ci-ingested`, or `external-unverified` |
 | `command` | Non-empty string. Shown in the report. Escaped. It is not executed |
 | `executedAt` | ISO-8601 timestamp |
@@ -73,9 +83,9 @@ Classification order: no file → `absent`. `failed > 0` or `exitCode !== 0` →
 
 ## Policy keys
 
-Boolean keys, defaulting to the recommended policy when omitted: `releaseRequiresExecutedEvidence`, `blockOnFocusedTests`, `blockOnSkippedTests`, `requireCi`, `requireLicense`, `requireTests`.
+Boolean keys, defaulting to the recommended policy when omitted: `releaseRequiresExecutedEvidence`, `blockOnFocusedTests`, `blockOnSkippedTests`, `blockOnTestCountDrop`, `blockOnFlakyPass`, `blockOnHygiene`, `requireCi`, `requireLicense`, `requireTests`. `blockOnHygiene` defaults to false. When true, hygiene findings are high.
 
-`name` is a string up to 80 characters.
+`name` is a string up to 80 characters. Optional percent keys, each a number from 0 to 100: `minCoverageLines`, `minCoverageBranches`, `minDiffCoverage`, `minMutationScore`.
 
 Fixed keys, accepted only at the safe value: `schemaVersion` must be `"1.0.0"` if present, `allowAutomatedDeployment` must be false, `manualApprovalsRequired` must be true. Any other key is an error.
 

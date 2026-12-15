@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { makeFinding } from './finding.mjs';
+import { hygieneChecks } from './hygiene.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,10 +32,7 @@ function toolVersion() {
   catch { return 'unknown'; }
 }
 
-function finding(ruleId, severity, confidence, title, description, evidence, recommendation) {
-  const hash = createHash('sha256').update(`${ruleId}|${evidence.path || ''}|${evidence.line || 0}|${title}`).digest('hex').slice(0, 12);
-  return { id: `PS-${ruleId}-${hash}`, ruleId, severity, confidence, title, description, evidence, recommendation, status: 'observed' };
-}
+const finding = makeFinding;
 function isTestFile(rel) { return TEST_PATH.test(rel) || TEST_NAME.test(rel); }
 function loadIgnore(root) {
   const file = path.join(root, '.pramanasutraignore');
@@ -228,6 +226,7 @@ export function scanProject(target, options = {}) {
     limitations.push(impact.note);
   }
   scanIntel(targetPath, entries, findings, limitations);
+  if (options.hygiene) findings.push(...hygieneChecks(targetPath, entries, { policy: options.policy || DEFAULT_POLICY, env: options.env || process.env }));
   const baselinePassed = readLocalStore(targetPath, findings);
   flagChangedWithoutTest(changedFiles, entries, findings, impact);
   if (!testFiles.length) findings.push(finding('NO_TESTS','medium','medium','No tests discovered','No test files matched the starter\'s supported path conventions.',{path:'.',line:null},'Confirm test framework location; add and execute relevant tests.'));

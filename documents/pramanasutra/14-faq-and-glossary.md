@@ -95,3 +95,25 @@ Not as far as this project claims, and no clearance search has been completed. D
 | Ignore file | `.pramanasutraignore`, prefixes excluded from the walk, disclosed in limitations |
 | Focused test | A declaration that runs a subset (`.only`, `fit`, `fdescribe`) |
 | Base name | The last segment of the scanned directory. The report does not store the full path |
+
+## Error codes
+
+Every error ends with a code and a link to this section. Run `pramanasutra explain <code>` for the same text offline. The first matching code wins and `PS-E000` is the catch-all.
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `PS-E001` | Unknown option or command | Run pramanasutra help. The error may suggest the nearest command. |
+| `PS-E002` | Missing required option or value | Add the option the message names. |
+| `PS-E003` | Path is not a regular file or real directory | Point the option at a real file, not a symlink, folder or device. |
+| `PS-E004` | Input is larger than the limit | Use a smaller file, or split it. Limits are listed in the technical reference. |
+| `PS-E005` | Policy or config is invalid | Fix the key the message names. Unknown keys fail closed on purpose. |
+| `PS-E006` | Evidence file is invalid or does not match | Regenerate it with ingest, or fix the field the message names. |
+| `PS-E007` | Attestation, signature or key problem | Check the key file, the attestation file and that the evidence bytes did not change. |
+| `PS-E008` | Intel bundle problem | Check the bundle, its attestation and the public key. Nothing is downloaded. |
+| `PS-E009` | Git ref or git data problem | Use a tag or branch name such as main, and run inside a checkout. |
+| `PS-E010` | History or baseline file problem | Pass a file written by --history or baseline create. |
+| `PS-E011` | Option used in the wrong place or with a bad value | Check the option list for that command in help. |
+| `PS-E012` | Unsafe or forbidden value | Remove the value. The tool refuses it by design. |
+| `PS-E013` | Passport problem | Check the passport file and, if signed, the public key. |
+| `PS-E014` | Schema version problem | Run migrate, or use a file written by this version. |
+| `PS-E000` | Other error | Read the message. If it looks like a bug, open an issue with the command and version. |

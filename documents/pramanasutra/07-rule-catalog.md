@@ -112,3 +112,116 @@ Blocking findings are evaluated before evidence. A high finding (or a focused te
 ## Adding a rule
 
 Do not add a rule that the tests do not lock with a true positive and a false positive. The [maintainer guide](15-maintainer-guide.md) is the procedure. Update this page in the same change, then rebuild the HTML.
+
+## Every rule id
+
+Run `pramanasutra explain <RULE_ID>` for the reason, the fix and the waiver line. A rule marked "no" cannot be waived in the config. Rule families that come from the intel tables (secret, pipeline, database, cloud, agent) are listed with the same severity the tables give them.
+
+| Rule | Severity | Waivable | Why |
+|---|---|---|---|
+| `AGENT_BASE64` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_BIDI` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_CURL` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_DANGER` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_DISABLE` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_EXFIL` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_FS_HOME` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_FS_ROOT` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_HTTP` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_NPX` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_REMOTE_EVAL` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_TAG` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_TOKEN` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_UVX` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `AGENT_ZERO_WIDTH` | high | yes | An agent instruction file carries a pattern that can make an assistant run or leak something. |
+| `CHANGED_WITHOUT_TEST` | high | yes | A changed source file has no matching test by import graph or file name. |
+| `CLOUD_AWS_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_AZURE_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_BICEP_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_CDK_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_CF_TLS` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_CFN_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_DO_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_GCP_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_HELM_HOST` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_K8S_PRIV` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_OCI_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_PULUMI_OPEN` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `CLOUD_SLS_STAR` | high | yes | An infrastructure file opens a resource to the world or removes a guard. This is a text match, not an account scan. |
+| `DB_CACHE_BIND` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `DB_CREDENTIAL` | high | yes | A database URL carries a password. |
+| `DB_EMBED_TMP` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `DB_GRAPH_NONE` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `DB_NOSQL_WHERE` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `DB_SEARCH_OPEN` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `DB_SQL_CONCAT` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `DB_STREAM_PLAIN` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `DB_TS_NO_AUTH` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `DB_VECTOR_ANON` | medium | yes | A database config or query pattern that is unsafe by default. |
+| `EMPTY_TEST_BODY` | medium | yes | A test declaration has an empty body. |
+| `ENV_PARITY` | medium | yes | Prod has a cloud pattern that staging does not. |
+| `FLAKY_TEST` | high | yes | One test name has both pass and fail in local history files. |
+| `FLOATING_BASE` | high | yes | A Dockerfile FROM uses :latest, which can change without a commit. |
+| `FOCUSED_TEST` | high | yes | A focused test (.only, fit, fdescribe) runs one case and drops the rest, so a green run proves little. |
+| `HIDDEN_UNICODE` | high | yes | A zero-width or direction character can hide text from a reviewer. |
+| `HIDES_FAILURE` | high | yes | A script or workflow forces success or allows a run with no tests. |
+| `HYG_FLAG_NO_REMOVAL` | medium | yes | A feature flag is read with no removal note in the file. |
+| `HYG_LICENSE_MISMATCH` | medium | yes | The LICENSE text does not look like the license package.json declares. |
+| `HYG_LOCK_STALE` | medium | yes | The lockfile root does not list the same dependency names as package.json. |
+| `HYG_MIGRATION_NO_DOWN` | medium | yes | A migration has an up step and no down step. |
+| `HYG_NO_HEALTH` | medium | yes | A service-shaped project has no health endpoint or probe. |
+| `HYG_NO_LOCKFILE` | medium | yes | Dependencies are declared and no lockfile is committed. |
+| `HYG_NO_ROLLBACK` | medium | yes | No rollback plan file or README heading was found. |
+| `HYG_README_VERSION` | medium | yes | README pins an install version that is not the current version. |
+| `HYG_TAG_MISMATCH` | medium | yes | The release tag does not match package.json. |
+| `HYG_VERSION_CHANGELOG` | medium | yes | package.json version and the newest CHANGELOG heading disagree. |
+| `IGNORED_TESTS` | high | yes | A .pramanasutraignore rule can hide test paths, so tests were not inspected. |
+| `INTEL_ADVISORY` | medium | yes | A package version in the lockfile matches an advisory in the bundle. |
+| `INTEL_BUNDLE_MISSING` | medium | no | release-check --intel found no bundle. |
+| `INTEL_BUNDLE_PARTIAL` | medium | no | The bundle lacks a section the check needs. |
+| `INTEL_BUNDLE_STALE` | medium | no | The bundle is older than the allowed age. |
+| `INTEL_BUNDLE_TAMPERED` | high | no | The bundle signature or digest did not verify. |
+| `INTEL_EOL` | high | yes | The declared runtime range includes an end-of-life release in the bundle. |
+| `INTEL_KEV` | high | yes | A package version matches a known-exploited entry in the bundle. |
+| `INTEL_MALICIOUS` | high | yes | A package version matches a malicious-package entry in the bundle. |
+| `INTEL_NO_INTEGRITY` | medium | yes | A lockfile entry has no integrity hash. |
+| `INTEL_UNTRUSTED_RESOLVED` | medium | yes | A lockfile entry resolves from an unexpected host. |
+| `MOCK_UNDER_TEST` | high | yes | The test mocks a module named like the file under test. |
+| `NETWORK_IN_UNIT` | medium | yes | A unit test appears to call the network. |
+| `NO_CI` | medium | yes | No recognised CI configuration was found in the files scanned. |
+| `NO_LICENSE` | low | yes | No recognised license file at the root. |
+| `NO_TESTS` | medium | yes | No test file matched the supported naming conventions. |
+| `NODE_EOL` | high | yes | The declared Node range includes a release this tool snapshot treats as end of life. |
+| `PACKAGE_NO_TESTS` | medium | yes | A workspace package has no detected test file. |
+| `PIPE_AZURE_PERSIST` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_BITBUCKET_PIPE` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_CIRCLE_CURL` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_CURL_BASH` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_GITLAB_REMOTE` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_JENKINS_CURL` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_PRT_CHECKOUT` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_SCRIPT_INJECTION` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_SECRETS_INHERIT` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_SELF_HOSTED` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_UNPINNED` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PIPE_WRITE_ALL` | high | yes | A pipeline file contains a pattern that widens trust or hides a change. |
+| `PUBLIC_NETWORK` | high | yes | A Terraform file contains 0.0.0.0/0. |
+| `PUBLISH_ARCHIVE` | high | no | The tarball could not be read, was too large, or had a bad entry. |
+| `PUBLISH_ENV` | high | no | A .env file is inside the package. |
+| `PUBLISH_MAP_SECRET` | high | no | A packaged source map matches a secret pattern. |
+| `QUARANTINE_EXPIRED` | high | yes | A quarantined test is still listed after its expiry date. |
+| `RETRY_UNTIL_GREEN` | high | yes | A CI or test config retries failures until green, which hides flakes. |
+| `SECRET_AWS_ACCESS_KEY` | high | yes | A credential-shaped string was found. Only a hash is stored. |
+| `SECRET_GITHUB_PAT` | high | yes | A credential-shaped string was found. Only a hash is stored. |
+| `SECRET_GOOGLE_API` | high | yes | A credential-shaped string was found. Only a hash is stored. |
+| `SECRET_PATTERN` | high | yes | A line matches a known token prefix. The value is hashed, never stored. |
+| `SECRET_PRIVATE_KEY` | high | yes | A credential-shaped string was found. Only a hash is stored. |
+| `SECRET_SLACK_TOKEN` | high | yes | A credential-shaped string was found. Only a hash is stored. |
+| `SECRET_STRIPE_LIVE` | high | yes | A credential-shaped string was found. Only a hash is stored. |
+| `SKIP_AGED` | medium | yes | A skip older than maxSkipAgeDays (from git blame) is probably forgotten. |
+| `SKIPPED_TEST` | low | yes | A skipped test is a case that did not run. It blocks only when blockOnSkippedTests is true. |
+| `SLEEP_WAIT` | medium | yes | A fixed sleep in a unit test makes it timing-dependent. |
+| `SWALLOW_CATCH` | medium | yes | An empty catch block hides failures. |
+| `UNPINNED_ACTION` | high | yes | A GitHub Action is referenced by tag or branch, which can move. |
+| `WAIVER_EXPIRED` | medium | no | A waiver in the config passed its expiry date and no longer applies. |
+| `WEAK_ASSERTION` | high | yes | An assertion compares a constant to itself or asserts true, so it cannot fail. |

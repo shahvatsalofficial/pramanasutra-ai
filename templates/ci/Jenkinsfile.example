@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) Vatsal Shah
+// Jenkins declarative pipeline. The JUnit step shows findings as test failures.
+pipeline {
+  agent { docker { image 'node:24' } }
+  stages {
+    stage('PramanaSutra') {
+      steps {
+        sh 'npx --yes pramanasutra@0.8.0 release-check --path . --evidence evidence.json --format junit --out pramanasutra-reports'
+      }
+      post {
+        always { junit 'pramanasutra-reports/report.junit.xml' }
+      }
+    }
+  }
+}

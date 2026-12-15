@@ -151,6 +151,12 @@ The report will say how many paths were excluded. If you exclude your real tests
 
 Removing `.only` without running the suite only clears the static finding. Without evidence the gate becomes `REVIEW_REQUIRED`, which is still not ready. That is the correct outcome.
 
+## Config, hygiene and history (0.8.0)
+
+`pramanasutra config init --preset balanced` writes `pramanasutra.config.json`. Presets are `startup`, `balanced`, `oss-maintainer`, `strict` and `regulated`. Unknown keys fail. `--policy` still wins, and `--no-config` ignores the file.
+
+`--hygiene` adds release checks (version versus CHANGELOG, tag, README version, lockfile, license, rollback note). `--history` stores a short run summary in the project. `pramanasutra explain FOCUSED_TEST` and `pramanasutra explain PS-E001` print the rule or the error. The full command list is in [CLI and reports](06-cli-and-reports.md).
+
 ## When something fails
 
 | Symptom | What it usually means |

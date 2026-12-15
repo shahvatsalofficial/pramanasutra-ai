@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) Vatsal Shah
+# Lefthook (https://lefthook.dev). Exit 3 means no evidence file was given, which is expected here.
+# Only exit 1 (error) and 2 (NO_GO) stop the push. Needs a POSIX shell.
+pre-push:
+  commands:
+    pramanasutra:
+      run: sh -c 'npx --yes pramanasutra@0.8.0 scan --path . --changed --no-report --quiet; c=$?; test $c -eq 0 -o $c -eq 3'

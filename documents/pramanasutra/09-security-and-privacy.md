@@ -91,3 +91,7 @@ Use GitHub private vulnerability reporting on [the repository](https://github.co
 ## CodeQL
 
 The CodeQL workflow runs on push to `main`, on pull requests, and weekly. A green CodeQL check is the queries that shipped with that action, on this JavaScript. It is not a full application assessment.
+
+## Files written and git use added in 0.8.0
+
+`--history` writes one small JSON summary per run under `.pramanasutra/history/runs/` in the scanned project. It refuses a symlinked history folder, caps each file at 256 KB and keeps `historyKeep` files. `release-notes`, `--changed`, `--changed-since`, blame and impact run read-only `git` commands. Nothing is sent over the network. Findings still hold hashes, not secret values.

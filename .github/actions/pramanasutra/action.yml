@@ -35,6 +35,20 @@ inputs:
     description: Ingest format. Empty means auto.
     required: false
     default: ""
+  report-format:
+    description: >-
+      For scan and release-check, one of json, sarif, md, junit, codequality or github. github prints workflow annotations.
+      Needs pramanasutra 0.8.0 or newer. Empty keeps the default output.
+    required: false
+    default: ""
+  hygiene:
+    description: Set to true to add release-hygiene checks (pramanasutra 0.8.0 or newer).
+    required: false
+    default: "false"
+  summary:
+    description: Set to true to append a short summary to the job summary (pramanasutra 0.8.0 or newer).
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -51,6 +65,9 @@ runs:
         PRAMANA_INPUT: ${{ inputs.input }}
         PRAMANA_OUT: ${{ inputs.out }}
         PRAMANA_FORMAT: ${{ inputs.format }}
+        PRAMANA_REPORT_FORMAT: ${{ inputs.report-format }}
+        PRAMANA_HYGIENE: ${{ inputs.hygiene }}
+        PRAMANA_SUMMARY: ${{ inputs.summary }}
       run: | # zizmor: ignore[adhoc-packages] caller selects one published x.y.z
         set -euo pipefail
         case "$PRAMANA_COMMAND" in
@@ -78,6 +95,12 @@ runs:
             *[!A-Za-z0-9_-]* ) echo "format must be a single token" >&2; exit 1 ;;
           esac
         fi
+        if [ -n "$PRAMANA_REPORT_FORMAT" ]; then
+          case "$PRAMANA_REPORT_FORMAT" in
+            json|sarif|md|junit|codequality|github) ;;
+            *) echo "report-format must be json, sarif, md, junit, codequality or github" >&2; exit 1 ;;
+          esac
+        fi
         prefix="${RUNNER_TEMP}/pramanasutra-tool"
         npm install --ignore-scripts --prefix "$prefix" "pramanasutra@${PRAMANA_VERSION}"
         bin="${prefix}/node_modules/pramanasutra/packages/cli/bin/pramanasutra.mjs"
@@ -91,6 +114,13 @@ runs:
           if [ -n "$PRAMANA_EVIDENCE" ]; then args+=(--evidence "$PRAMANA_EVIDENCE"); fi
           if [ -n "$PRAMANA_POLICY" ]; then args+=(--policy "$PRAMANA_POLICY"); fi
         fi
+        case "$PRAMANA_COMMAND" in
+          scan|release-check)
+            if [ -n "$PRAMANA_REPORT_FORMAT" ]; then args+=(--format "$PRAMANA_REPORT_FORMAT"); fi
+            if [ "$PRAMANA_HYGIENE" = "true" ]; then args+=(--hygiene); fi
+            if [ "$PRAMANA_SUMMARY" = "true" ]; then args+=(--summary); fi
+            ;;
+        esac
         if [ "$PRAMANA_COMMAND" = "ingest" ]; then
           if [ -z "$PRAMANA_INPUT" ] || [ -z "$PRAMANA_OUT" ]; then
             echo "ingest requires input and out" >&2

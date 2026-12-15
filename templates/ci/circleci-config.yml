@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) Vatsal Shah
+# CircleCI. Copy into .circleci/config.yml.
+version: 2.1
+jobs:
+  pramanasutra:
+    docker:
+      - image: cimg/node:24.0
+    steps:
+      - checkout
+      - run: npx --yes pramanasutra@0.8.0 release-check --path . --evidence evidence.json --format junit --out pramanasutra-reports
+      - store_test_results:
+          path: pramanasutra-reports
+workflows:
+  gate:
+    jobs:
+      - pramanasutra
