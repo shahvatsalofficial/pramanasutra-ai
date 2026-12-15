@@ -25,10 +25,12 @@ jobs:
       - name: Write the comment body
         run: |
           set +e
-          node packages/cli/bin/pramanasutra.mjs scan --path . --format comment --no-report --quiet --hygiene > "$RUNNER_TEMP/pramanasutra-comment.md"
+          node packages/cli/bin/pramanasutra.mjs scan --path . --history --no-report --quiet --hygiene
+          first=$?
+          node packages/cli/bin/pramanasutra.mjs scan --path . --history --format comment --no-report --quiet --hygiene > "$RUNNER_TEMP/pramanasutra-comment.md"
           code=$?
           set -e
-          if [ "$code" -eq 1 ]; then exit 1; fi
+          if [ "$first" -eq 1 ] || [ "$code" -eq 1 ]; then exit 1; fi
           test -s "$RUNNER_TEMP/pramanasutra-comment.md"
       - name: Post or update one comment
         env:
