@@ -2,7 +2,7 @@
   "name": "pramanasutra",
   "displayName": "PramanaSutra AI",
   "description": "Local icon for the unpublished PramanaSutra notes. Not published to the Marketplace.",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "publisher": "unpublished",
   "license": "Apache-2.0",
   "engines": {

@@ -173,3 +173,9 @@ hr{border:0;border-top:1px solid var(--line);margin:2.2rem 0}
 @media(min-width:861px){.logo-mark{display:none}.brand-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.logo-word-light{display:block}}
 [data-theme=dark] .logo-word-light,[data-theme=mix] .logo-word-light{display:none}
 @media(min-width:861px){[data-theme=dark] .logo-word-dark,[data-theme=mix] .logo-word-dark{display:block}}
+
+/* 0.8.6 performance: skip layout for sections below the fold, no backdrop blur */
+.topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
+.warn .chip{color:#6b3f06}
+[data-theme=dark] .warn .chip{color:var(--warn)}
+

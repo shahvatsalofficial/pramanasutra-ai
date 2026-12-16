@@ -997,7 +997,7 @@ test('playground matches the three gate outcomes', () => {
   assert.equal(playgroundDecision({ blocking: 0, evidence: 'failing' }).decision, failing.decision);
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8').split(/\r?\n/);
   assert.ok(readme.length <= 160, String(readme.length));
-  assert.ok(readme.some((line) => line.includes('Version 0.8.5')));
+  assert.ok(readme.some((line) => line.includes('Version 0.8.6')));
   const page = fs.readFileSync(path.join(root, 'docs', 'playground.html'), 'utf8');
   assert.match(page, /function playgroundDecision/);
   assert.equal(page.includes('<script src='), false);
