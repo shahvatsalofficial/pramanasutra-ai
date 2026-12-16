@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const LOCALES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'locales');
+const LOCALES = path.join(path.dirname(import.meta.url ? fileURLToPath(import.meta.url) : process.execPath), '..', 'locales');
 const CODE = /^[a-z]{2}(?:-[a-z0-9]{2,8})?$/;
 
 /** English is the built-in catalog. Another locale replaces values; it does not add keys. */

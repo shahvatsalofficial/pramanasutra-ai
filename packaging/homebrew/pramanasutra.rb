@@ -1,10 +1,12 @@
-# This formula is not in a tap. Do not brew-install it until the 0.5.0
-# tarball exists on npm and a real digest is added. No digest is invented here.
+# sha256 measured 2026-12-16 from
+# https://registry.npmjs.org/pramanasutra/-/pramanasutra-0.8.1.tgz
+# This formula is not in a tap. brew install was not run.
 class Pramanasutra < Formula
   desc "Evidence-first QA and release review CLI"
   homepage "https://shahvatsalofficial.github.io/pramanasutra-ai/"
-  url "https://registry.npmjs.org/pramanasutra/-/pramanasutra-0.5.0.tgz"
-  version "0.5.0"
+  url "https://registry.npmjs.org/pramanasutra/-/pramanasutra-0.8.1.tgz"
+  sha256 "e980f8eeb5dea97ae2afd7dbbf90432cd745563a4aa04481c33665c903cc426e"
+  license "Apache-2.0"
   depends_on "node"
 
   def install
@@ -12,6 +14,6 @@ class Pramanasutra < Formula
   end
 
   test do
-    assert_match "0.5.0", shell_output("#{bin}/pramanasutra version")
+    assert_match "0.8.1", shell_output("#{bin}/pramanasutra version")
   end
 end

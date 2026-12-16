@@ -1,6 +1,6 @@
 {
   "name": "pramanasutra",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "PramanaSutra AI: open-source AI QA, test automation and release-readiness agent skills for Claude Code, Cursor, Codex, GitHub Copilot and Gemini CLI, plus a keyless, offline, evidence-first CLI.",
   "keywords": [
     "qa",
@@ -44,9 +44,6 @@
     ".": "./packages/cli/lib/api.mjs",
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
-  },
-  "engines": {
-    "node": ">=20"
   },
   "bin": {
     "pramanasutra": "packages/cli/bin/pramanasutra.mjs"
