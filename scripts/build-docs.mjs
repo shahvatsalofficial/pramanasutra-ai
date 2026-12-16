@@ -241,7 +241,7 @@ function footer() {
   return `<footer class="site-foot"><div class="foot-in">
 <div class="foot-brand"><a class="brand" href="index.html"><img class="logo-img" src="brand/logo-mark.svg" width="34" height="34" alt=""><span class="brand-name">PramanaSutra <b>AI</b></span></a><p>An offline QA and release check. Evidence first. A person decides.</p><p class="fine">Created by <a href="${AUTHOR}" rel="noopener">Vatsal Shah</a> · <a href="${AUTHOR}" rel="noopener">shahvatsal.com</a> · Apache-2.0</p></div>
 ${GROUPS.map((g) => `<div><p class="foot-title">${esc(g.name)}</p><ul>${g.files.filter((f) => byFile[f]).slice(0, 4).map((f) => `<li><a href="${byFile[f].out}">${esc(byFile[f].title)}</a></li>`).join('')}</ul></div>`).join('')}
-<div><p class="foot-title">Project</p><ul><li><a href="${REPO}" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/pramanasutra" rel="noopener">npm</a></li><li><a href="${REPO}/issues" rel="noopener">Report a bug</a></li><li><a href="${REPO}/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li><li><a href="${REPO}/blob/main/SECURITY.md" rel="noopener">Security</a></li><li><a href="brand/pack/brand-kit.html">Brand kit</a></li></ul></div>
+<div><p class="foot-title">Project</p><ul><li><a href="${REPO}" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/pramanasutra" rel="noopener">npm</a></li><li><a href="${REPO}/issues" rel="noopener">Report a bug</a></li><li><a href="${REPO}/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li><li><a href="${REPO}/blob/main/SECURITY.md" rel="noopener">Security</a></li><li><a href="brand/pack/brand-kit.html">Brand kit</a></li><li><a href="playground.html">Playground</a></li></ul></div>
 </div><p class="legal">Version ${esc(pkg.version)}. Decision support, not a certification, compliance attestation or legal advice. Product names belong to their owners; no affiliation is implied.</p></footer>`;
 }
 
@@ -329,7 +329,7 @@ ${sidebar(null).replace('class="sidebar"', 'class="sidebar drawer-only"')}
 <div class="hero-art">${fig('diagrams/overview.svg', 'Your project files, test results and policy go into the pramanasutra command. It writes four report files and an exit code, and a person decides.', { cls: 'hero-fig' })}</div>
 </div></section>
 <section class="statband" aria-label="Facts about this version"><div class="wrap"><ul>
-<li><b>109</b><span>catalogue rules</span></li><li><b>17</b><span>agent skills</span></li><li><b>4</b><span>report files</span></li><li><b>0</b><span>runtime dependencies</span></li><li><b>164</b><span>tests, 0 fail, 2026-12-16</span></li>
+<li><b>109</b><span>catalogue rules</span></li><li><b>17</b><span>agent skills</span></li><li><b>4</b><span>report files</span></li><li><b>0</b><span>runtime dependencies</span></li><li><b>165</b><span>tests, 0 fail, 2026-12-16</span></li>
 </ul></div></section>
 <section class="sec"><div class="wrap"><p class="kicker">What it does</p><h2>Honest answers, with receipts</h2><p class="sub">Most tools tell you a build is green. This one tells you what was checked, what was claimed, and what nobody proved.</p><div class="feat-grid">${features}</div></div></section>
 <section class="sec alt"><div class="wrap"><p class="kicker">How it works</p><h2>Three steps. Five minutes.</h2>
@@ -368,12 +368,51 @@ mkdirSync(outDir, { recursive: true });
 docs.forEach((d, i) => writeFileSync(path.join(outDir, d.out), page(d, i)));
 writeFileSync(path.join(outDir, 'index.html'), landing());
 for (const name of ['samples', 'proof', 'audit', 'diagrams', 'brand']) copyInto(name);
-const urls = ['index.html', ...docs.map((d) => d.out)];
+const urls = ['index.html', 'playground.html', ...docs.map((d) => d.out)];
 writeFileSync(path.join(outDir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}/${u}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(path.join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\n# Explicit allow for answer engines and LLM crawlers. This documentation is meant to be found.\nUser-agent: GPTBot\nAllow: /\nUser-agent: OAI-SearchBot\nAllow: /\nUser-agent: ChatGPT-User\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Applebot\nAllow: /\nUser-agent: CCBot\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(path.join(outDir, 'manifest.webmanifest'), `${JSON.stringify({ name: 'PramanaSutra AI', short_name: 'PramanaSutra', start_url: './index.html', display: 'standalone', background_color: '#F7FBFA', theme_color: '#0B5D52', icons: [{ src: 'brand/pack/png/favicon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'brand/logo-mark.svg', sizes: 'any', type: 'image/svg+xml' }] }, null, 2)}\n`);
-writeFileSync(path.join(outDir, 'sw.js'), `const CACHE='ps-docs-083';self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(event)=>event.waitUntil(self.clients.claim()));self.addEventListener('fetch',(event)=>{if(event.request.method!=='GET')return;event.respondWith(fetch(event.request).then((res)=>{const copy=res.clone();caches.open(CACHE).then((box)=>box.put(event.request,copy));return res;}).catch(()=>caches.match(event.request)));});\n`);
-
+writeFileSync(path.join(outDir, 'sw.js'), `const CACHE='ps-docs-084';self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(event)=>event.waitUntil(self.clients.claim()));self.addEventListener('fetch',(event)=>{if(event.request.method!=='GET')return;event.respondWith(fetch(event.request).then((res)=>{const copy=res.clone();caches.open(CACHE).then((box)=>box.put(event.request,copy));return res;}).catch(()=>caches.match(event.request)));});\n`);
+const playgroundBody = readFileSync(path.join(root, 'packages', 'cli', 'lib', 'playground.mjs'), 'utf8').replace(/^\/\/.*\n/gm, '').replace('export function ', 'function ');
+writeFileSync(path.join(outDir, 'playground.html'), `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground — PramanaSutra AI</title>
+<meta name="description" content="Offline decision table. Not the full scanner.">
+<style>${CSS}</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<main id="content" class="wrap">
+<p><a href="index.html">PramanaSutra AI</a></p>
+<h1>Playground</h1>
+<p>This page applies a three-outcome table. It does not scan a repository and it does not call the network. The same function is tested against the CLI gate for these three cases.</p>
+<form id="gate">
+<label>Blocking findings <input id="blocking" type="number" min="0" value="0"></label>
+<label>Evidence
+<select id="evidence">
+<option value="missing">missing</option>
+<option value="failing">failing</option>
+<option value="passing">passing</option>
+</select>
+</label>
+<button type="submit">Decide</button>
+</form>
+<p id="out" role="status"></p>
+</main>
+<script>
+${playgroundBody}
+document.getElementById('gate').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const result = playgroundDecision({ blocking: document.getElementById('blocking').value, evidence: document.getElementById('evidence').value });
+  document.getElementById('out').textContent = result.decision + ' (exit ' + result.exitCode + '). ' + result.reason;
+});
+</script>
+</body>
+</html>
+`);
 const docsRoot = path.join(root, 'docs');
 const mirror = (s, d) => {
   mkdirSync(d, { recursive: true });

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.4 - 2026-12-16
+
+### Added
+- `README.md` is 85 lines. The long feature list stays in the handbook. The picture, install command, six role paths, three outcomes, comparison, and six FAQ answers stay on the page.
+- `docs/playground.html` applies `playgroundDecision` in the browser. No upload and no network call. The same function is tested against `evaluateGate` for a blocking finding, missing evidence, failing evidence, and passing evidence.
+- `extensions/vscode` holds an unpublished extension icon and a README. It is not on the Marketplace.
+
+### Measured
+- Lighthouse 13.8.0, mobile, local `http://127.0.0.1:8765/index.html`, Edge headless, 2026-12-16T16:59:35Z: performance 81, accessibility 91, cumulative layout shift 0.003. Below the written 95 and 90 performance bars. This is not a live Pages score and not an axe-zero pass.
+
+### Not claimed
+- No five-person reading test. No five non-technical readers. Role paths were not timed for six people. No VoiceOver pass and no NVDA pass. `shahvatsal.com` was not edited. The GitHub Action colour stays `green` because GitHub rejects a hex teal. OpenSSF Gold is not earned. Scorecard is not 10. macOS CI stays unscheduled. The VS Code folder is not a Marketplace publish.
+
 ## 0.8.3 - 2026-12-16
 
 ### Added
