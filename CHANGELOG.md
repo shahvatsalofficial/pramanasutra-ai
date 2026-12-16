@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.2 - 2026-12-16
+
+### Added
+- `scripts/build-sea.mjs` bundles the CLI and injects it into a copy of the Node binary, then runs `doctor`. `.github/workflows/single-executable.yml` does that on Ubuntu and Windows. It is not a required check. The build downloads esbuild and postject. The executable does not call the network.
+- `scripts/passport-pdf.mjs` prints a local HTML file to PDF with Edge or Chrome and checks that the file starts with `%PDF-`. On 2026-12-16 Edge wrote 39888 bytes. The CLI still does not write a PDF.
+- The Homebrew formula now names the 0.8.1 registry tarball and the sha256 measured from that file on 2026-12-16 (`e980f8eeb5dea97ae2afd7dbbf90432cd745563a4aa04481c33665c903cc426e`).
+
+### Changed
+- The docs homepage counts 109 catalogue rules and the 163 tests recorded on 2026-12-16. It no longer says 6 static rules or 67/67.
+- A single-file executable has no `import.meta.url`. Locale and installer paths fall back to the executable path instead of throwing at startup.
+
+### Not claimed
+- `brew install` was not run. The formula is not in a tap. Scoop and winget are not published. The docs site was not measured with Lighthouse in this release. `ingest` still reads a Lighthouse JSON file when you have one. No separate demo repository. npm names `pramanasutra-ai` and `@pramanasutra` are not reserved. Releases before v0.8.0 were not given passports. Approvals stay names typed by the operator. Signing is not Sigstore. macOS CI stays unscheduled. OpenSSF Gold is not earned. Scorecard is not 10.
+
 ## 0.8.1 - 2026-12-16
 
 ### Added

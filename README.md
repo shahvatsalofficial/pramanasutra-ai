@@ -25,7 +25,7 @@ PramanaSutra AI (from *pramana*, "valid proof") is an open-source **QA and relea
 
 > **No extra API key.** Skills use the IDE's own model. The CLI makes no network calls and has no telemetry. `intel verify` reads a local file and checks an Ed25519 signature you supply. It does not download a feed, and it is not Sigstore. `publish-check` reads a local directory or a local `.tar` / `.tgz` and does not upload it.
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.8.1. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Official site: [shahvatsal.com](https://shahvatsal.com). Apache-2.0. Version 0.8.2. The npm page stays on the last published tarball until `npm view pramanasutra version` matches this line. The logo is `docs/brand/logo-horizontal-light.svg` (dark variant beside it), from the brand folder also used on the docs site.
 
 Version 0.5.3 flags a constant-to-itself assertion, a command that hides a failure, an expired local quarantine, a test name that both passed and failed in `.pramanasutra/history`, and a changed source file with no same-stem test. A stored baseline passed-count that drops by more than half stays in review unless strict policy blocks it. `ingest` also accepts Playwright, Cypress, k6, NUnit, xUnit, RSpec, PIT, cargo-mutants, go-mutesting, Pa11y, Dredd, lcov, Cobertura, JaCoCo, and SARIF 2.1.0 reports. Evidence may be schema 1.1.0. `schemas/evidence-1.1.0.schema.json` documents that object. A test duration list fills `sections.p95` when that key is absent. Policy `schemaVersion` stays 1.0.0. `flaky` ranks local history. `openapi-diff` compares two local OpenAPI files. None of that calls a network, uses Sigstore, or runs the target's tests.
 
@@ -75,7 +75,7 @@ The first check exits 2. The second exits 0.
 
 Pattern checks in a scan can flag a credential-shaped string, an unpinned GitHub Action, hidden Unicode, a Node 16 or 18 engine range, `0.0.0.0/0` in Terraform, a `FROM` line that uses `:latest`, and a database URL that includes a password. No CVE database, cloud account or database is contacted. A workspace `packages/*` package with no detected tests cannot reach ready.
 
-Docker and Homebrew files are in the repository. The image is not published to a registry. The formula is not in a tap.
+Docker and Homebrew files are in the repository. The image is not published to a registry. `packaging/homebrew/pramanasutra.rb` points at the 0.8.1 npm tarball and the sha256 measured from that file on 2026-12-16. The formula is not in a tap, and `brew install` was not run. `node scripts/build-sea.mjs` builds one executable and runs `doctor`. `node scripts/passport-pdf.mjs` prints an HTML file to PDF with Edge or Chrome. The CLI itself does not write a PDF.
 
 ## Why
 

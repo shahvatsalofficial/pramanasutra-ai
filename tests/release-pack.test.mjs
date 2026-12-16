@@ -236,6 +236,7 @@ test('docker and homebrew files do not claim a published image or tap', () => {
   assert.equal(docker.includes(':latest'), false);
   const formula = fs.readFileSync(path.join(root, 'packaging', 'homebrew', 'pramanasutra.rb'), 'utf8');
   assert.match(formula, /not in a tap/);
-  assert.match(formula, /0\.5\.0/);
-  assert.equal(formula.includes('sha256'), false);
+  assert.match(formula, /brew install was not run/);
+  assert.match(formula, /pramanasutra-0\.8\.1\.tgz/);
+  assert.match(formula, /sha256 "e980f8eeb5dea97ae2afd7dbbf90432cd745563a4aa04481c33665c903cc426e"/);
 });

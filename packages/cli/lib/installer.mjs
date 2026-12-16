@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../');
+const REPO = path.resolve(path.dirname(import.meta.url ? fileURLToPath(import.meta.url) : process.execPath),'../../../');
 const SOURCE = path.join(REPO,'.agents','skills');
 const ADAPTERS = { claude:'.claude/skills', cursor:'.cursor/skills', codex:'.agents/skills', gemini:'.gemini/skills', copilot:'.github/skills', generic:'.agents/skills' };
 export const supportedIdes = Object.keys(ADAPTERS);
