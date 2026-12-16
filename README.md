@@ -12,7 +12,7 @@ Stop shipping on "the tests passed." Get a release decision with proof. Offline.
 [![npm](https://img.shields.io/npm/v/pramanasutra.svg)](https://www.npmjs.com/package/pramanasutra)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-0B5D52)
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.5. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.6. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
 
 ## 60-second start
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.6 - 2026-12-17
+
+### Changed
+- Docs pages drop the blurred sticky header. Lighthouse mobile on the local docs homepage moved from 81 to 87, and accessibility from 91 to 100. Not the 95 target.
+- The search box is a labelled combobox, so its `aria-expanded` is valid.
+- The warning chip text is darker, which fixes a contrast failure.
+
 ## 0.8.5 - 2026-12-16
 
 ### Added
