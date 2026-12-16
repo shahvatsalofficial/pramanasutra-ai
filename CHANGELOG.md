@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.3 - 2026-12-16
+
+### Added
+- The Google Drive brand pack is in `documents/pramanasutra/brand/pack/` (SVG, PNG, JPEG, ICO, `brand-spec.md`, `brand-kit.html`). The docs header uses the horizontal lockup from 861 px up. Open Graph points at `social-card-1200x630.png`. A web manifest and a same-origin service worker are written by the docs build.
+- `pramanasutra faq` prints `packages/cli/faq.json`. The docs landing FAQ is that same file.
+- HTML reports embed `docs/brand/logo-mark.svg`, offer Auto, Light, Dark and Mix without a script, filter findings by severity, list findings by folder, and send `Content-Security-Policy: default-src 'none'`. `--anonymize` replaces paths with a 12-hex sha256 prefix.
+- The composite Action sets `branding.icon: shield` and `branding.color: green`. GitHub does not accept a hex teal colour.
+
+### Changed
+- Docs colour tokens use Proof Teal `#0B5D52`, Seal `#139C86`, Deep `#0A1614` and Glow `#5EDCC3`. The theme control cycles light, dark and mix. The theme is stored in `localStorage`.
+- The docs limit line no longer says evidence is unsigned. A signature still needs a key you supply. It is not Sigstore.
+
+### Not claimed
+- No five-person reading test. No timed 15-minute role-path test. No screen-reader pass. Lighthouse was not run for this release, so no score is claimed. `shahvatsal.com` was not edited. There is no VS Code extension. OpenSSF Gold is not earned. Scorecard is not 10. macOS CI stays unscheduled.
+
 ## 0.8.2 - 2026-12-16
 
 ### Added

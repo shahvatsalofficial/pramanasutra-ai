@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { text } from './i18n.mjs';
 
 export const escapeHtml = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -130,8 +131,42 @@ export function markdown(report) {
   return L.join('\n');
 }
 
-const CSS = `:root{--bg:#f4f1ea;--card:#fffcf7;--ink:#1c1915;--mut:#5c564c;--line:#e4ddd0;--ac:#0f3d3e;--ok:#166534;--warn:#92400e;--bad:#991b1b}
-@media(prefers-color-scheme:dark){:root{--bg:#121410;--card:#1c1f1a;--ink:#f3efe6;--mut:#c4bbaa;--line:#34382f;--ac:#8ec9c4;--ok:#86efac;--warn:#fbbf24;--bad:#fca5a5}}
+function logoDataUri() {
+  try {
+    const here = import.meta.url ? fileURLToPath(import.meta.url) : process.execPath;
+    const file = path.join(path.dirname(here), '..', '..', '..', 'docs', 'brand', 'logo-mark.svg');
+    return `data:image/svg+xml,${encodeURIComponent(fs.readFileSync(file, 'utf8'))}`;
+  } catch { return ''; }
+}
+
+export function anonymizeReport(report) {
+  const seen = new Map();
+  const hide = (value) => {
+    const raw = String(value ?? '');
+    if (!raw || raw === '.') return raw;
+    if (!seen.has(raw)) seen.set(raw, `path:${createHash('sha256').update(raw).digest('hex').slice(0, 12)}`);
+    return seen.get(raw);
+  };
+  report.scannedPath = hide(report.scannedPath);
+  for (const finding of report.findings || []) if (finding.evidence) finding.evidence.path = hide(finding.evidence.path);
+  for (const key of ['testFiles', 'ciWorkflows', 'manifests', 'changedFiles']) {
+    if (Array.isArray(report.inventory?.[key])) report.inventory[key] = report.inventory[key].map(hide);
+  }
+  for (const waiver of report.waived || []) if (waiver.path) waiver.path = hide(waiver.path);
+  report.anonymized = true;
+  return report;
+}
+
+const CSS = `:root{--bg:#F7FBFA;--card:#fff;--ink:#10201D;--mut:#3d524c;--line:#d6e6e2;--ac:#0B5D52;--ok:#166534;--warn:#92400e;--bad:#991b1b}
+@media(prefers-color-scheme:dark){body:has(#theme-auto:checked){--bg:#0A1614;--card:#10201D;--ink:#E8F3F0;--mut:#BFEFE4;--line:#1f3a35;--ac:#5EDCC3;--ok:#86efac;--warn:#F5B83D;--bad:#fca5a5}}
+body:has(#theme-dark:checked){--bg:#0A1614;--card:#10201D;--ink:#E8F3F0;--mut:#BFEFE4;--line:#1f3a35;--ac:#5EDCC3;--ok:#86efac;--warn:#F5B83D;--bad:#fca5a5}
+body:has(#theme-mix:checked){--bg:#F7FBFA;--card:#fff;--ink:#10201D;--ac:#0B5D52}body:has(#theme-mix:checked) .bar{background:#0A1614;color:#E8F3F0}
+.bar{display:flex;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 1rem}.bar img{height:34px;width:34px}
+.themes,.filters{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}.themes input,.filters input{position:absolute;opacity:0;width:1px;height:1px}
+.themes label,.filters label{border:1px solid var(--line);border-radius:999px;padding:.35rem .7rem;min-height:44px;display:inline-flex;align-items:center}
+.themes input:focus-visible+label,.filters input:focus-visible+label{outline:3px solid var(--ac)}
+.themes input:checked+label,.filters input:checked+label{background:var(--ac);color:#fff}
+body:has(#sev-critical:checked) article.finding:not(.critical),body:has(#sev-high:checked) article.finding:not(.high),body:has(#sev-medium:checked) article.finding:not(.medium),body:has(#sev-low:checked) article.finding:not(.low){display:none}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:980px;margin:0 auto;padding:1.5rem 1rem 4rem}h1{font-size:clamp(1.6rem,3vw,2.1rem);line-height:1.2;margin:.2rem 0 .4rem}h2{margin-top:2.2rem;font-size:1.25rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem 1.25rem;margin:1rem 0}
@@ -144,8 +179,9 @@ code{font-family:ui-monospace,Consolas,monospace;background:var(--bg);padding:.0
 .muted{color:var(--mut)}footer{margin-top:2.5rem;color:var(--mut);font-size:.9rem}a{color:var(--ac)}:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 .skip{position:absolute;left:-999px;top:.4rem;background:var(--ac);color:#fff;padding:.4rem .7rem;z-index:2}.skip:focus{left:.4rem}
 @media(prefers-color-scheme:dark){.skip{color:#10201f}}
-@media print{body{background:#fff;color:#000}.card{break-inside:avoid}.skip{display:none}}
-@media(max-width:640px){body{font-size:16px}}`;
+@media print{body{background:#fff;color:#000}.card{break-inside:avoid}.skip,.themes,.filters{display:none}.bar img{filter:grayscale(1)}}
+@media(max-width:640px){body{font-size:16px}main{padding-top:4.5rem}.bar{position:sticky;top:0;background:var(--bg);z-index:1;padding:.4rem 0}}
+@media(min-width:1280px){main{max-width:1100px}}`;
 
 export function html(report) {
   const gate = report.releaseGate;
@@ -157,7 +193,7 @@ export function html(report) {
   const lang = e(report.locale || 'en');
   const row = (cells) => `<tr>${cells.map(x => `<td>${x}</td>`).join('')}</tr>`;
   const glance = report.findings.map(f => row([`<span class="pill ${e(f.severity)}">${e(f.severity)}</span>`, `<code>${e(f.ruleId)}</code>`, `<code>${e(loc(f))}</code>`, e(f.recommendation)])).join('');
-  const cards = report.findings.map(f => `<article class="card"><h3 style="margin:.1rem 0"><span class="pill ${e(f.severity)}">${e(f.severity)}</span> ${e(f.title)}</h3><p class="muted">Rule <code>${e(f.ruleId)}</code> &middot; confidence ${e(f.confidence)} &middot; ${e(f.status)} &middot; <code>${e(loc(f))}</code></p><p><strong>Why it matters:</strong> ${e(f.description)}</p><p><strong>Fix:</strong> ${e(f.recommendation)}</p></article>`).join('\n');
+  const cards = report.findings.map(f => `<article class="card finding ${e(f.severity)}"><h3 style="margin:.1rem 0"><span class="pill ${e(f.severity)}">${e(f.severity)}</span> ${e(f.title)}</h3><p class="muted">Rule <code>${e(f.ruleId)}</code> &middot; confidence ${e(f.confidence)} &middot; ${e(f.status)} &middot; <code>${e(loc(f))}</code></p><p><strong>Why it matters:</strong> ${e(f.description)}</p><p><strong>Fix:</strong> ${e(f.recommendation)}</p></article>`).join('\n');
   const caps = Object.entries(report.capabilities).map(([k, v]) => `<tr><th scope="row">${e(k)}</th><td><code>${e(v)}</code></td><td>${e(capsText[k] || '')}</td></tr>`).join('');
   const reasons = (gate ? gate.reasons : ['Not requested']).map(x => `<li>${e(x)}</li>`).join('');
   const lims = [...report.limitations, ...limits(messages)].map(x => `<li>${e(x)}</li>`).join('');
@@ -177,14 +213,25 @@ ${ev.environment ? `<tr><th scope="row">Environment</th><td>${e(ev.environment)}
 ${ev.commit ? `<tr><th scope="row">Commit</th><td><code>${e(ev.commit)}</code></td></tr>` : ''}
 ${ev.github ? `<tr><th scope="row">GitHub repository</th><td><code>${e(ev.github.repository)}</code></td></tr><tr><th scope="row">GitHub commit</th><td><code>${e(ev.github.sha)}</code></td></tr><tr><th scope="row">GitHub run</th><td><code>${e(ev.github.runId)}</code></td></tr><tr><th scope="row">GitHub workflow</th><td><code>${e(ev.github.workflow)}</code></td></tr>` : ''}
 </tbody></table>${ev.mutation && Array.isArray(ev.mutation.survivors) && ev.mutation.survivors.length ? `<p>Surviving mutants from the supplied evidence. PramanaSutra did not run a mutation tool.</p><table><thead><tr><th scope="col">File</th><th scope="col">Line</th><th scope="col">Mutator</th></tr></thead><tbody>${ev.mutation.survivors.slice(0, 50).map((item) => `<tr><td><code>${e(item.file)}</code></td><td>${e(item.line)}</td><td><code>${e(item.mutator || '')}</code></td></tr>`).join('')}</tbody></table>` : ''}<p>${e(bindingText(ev, messages))}</p>`;
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="PramanaSutra AI QA and release audit report. Decision support, not a certification."><title>PramanaSutra AI QA &amp; Release Audit Report</title><style>${CSS}</style></head><body><a class="skip" href="#content">Skip to content</a><main id="content">
-<p class="muted">PramanaSutra AI &middot; QA &amp; Release Audit &middot; Markdown, HTML, JSON and SARIF are the same audit</p><h1>${e(report.scannedPath)}</h1><p class="muted">Generated ${e(report.generatedAt)} &middot; schema ${e(report.schemaVersion)} &middot; tool ${e(report.toolVersion || '')}</p>
+  const logo = logoDataUri();
+  const folders = new Map();
+  for (const finding of report.findings) {
+    const raw = String(finding.evidence?.path || '.');
+    const folder = raw.includes('/') ? raw.slice(0, raw.lastIndexOf('/')) : '.';
+    folders.set(folder, (folders.get(folder) || 0) + 1);
+  }
+  const heat = [...folders.entries()].map(([folder, count]) => `<li><code>${e(folder)}</code> ${e(count)}</li>`).join('');
+  const filter = (id, label) => `<input type="radio" name="sev" id="${id}"${id === 'sev-all' ? ' checked' : ''}><label for="${id}">${label}</label>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><meta name="description" content="PramanaSutra AI QA and release audit report. Decision support, not a certification."><title>PramanaSutra AI QA &amp; Release Audit Report</title><style>${CSS}</style></head><body><a class="skip" href="#content">Skip to content</a><main id="content">
+<div class="bar">${logo ? `<img src="${logo}" width="34" height="34" alt="PramanaSutra AI">` : ''}<p class="muted" style="margin:0">PramanaSutra AI &middot; QA &amp; Release Audit${report.anonymized ? ' &middot; paths hashed' : ''}</p><div class="themes" role="radiogroup" aria-label="Theme"><input type="radio" name="theme" id="theme-auto" checked><label for="theme-auto">Auto</label><input type="radio" name="theme" id="theme-light"><label for="theme-light">Light</label><input type="radio" name="theme" id="theme-dark"><label for="theme-dark">Dark</label><input type="radio" name="theme" id="theme-mix"><label for="theme-mix">Mix</label></div></div>
+<h1>${e(report.scannedPath)}</h1><p class="muted">Generated ${e(report.generatedAt)} &middot; schema ${e(report.schemaVersion)} &middot; tool ${e(report.toolVersion || '')}</p>
 ${gate ? `<section class="card banner ${e(gate.decision)}" role="status"><p class="muted" style="margin:0">Release decision</p><p style="margin:.35rem 0"><span class="pill ${e(gate.decision)}">${e(gate.decision)}</span></p><p style="margin:.4rem 0 0">${e(messages[`gate.${gate.decision}`])}</p><p class="muted" style="margin:.35rem 0 0">Policy: ${e(gate.policy)} &middot; Supplied test evidence: ${e(gate.evidenceState)}</p></section>` : '<p class="card">Release decision: not evaluated. This was a scan without a gate.</p>'}
 <section class="grid" aria-label="Summary">${stat(report.inventory.fileCount, 'files inspected')}${stat(report.inventory.testFiles.length, 'test files')}${stat(report.inventory.ciWorkflows.length, 'CI workflows')}${stat(report.findings.length, 'findings')}${stat(c.critical + c.high, 'critical + high')}</section>
 <p class="card"><strong>${e(messages.notRun)}</strong></p>
 <h2>Supplied test evidence</h2><div class="card">${evidence}</div>
 <h2>Findings at a glance</h2>${report.findings.length ? `<div class="card" style="overflow-x:auto"><table><thead><tr><th scope="col">Severity</th><th scope="col">Rule</th><th scope="col">Where</th><th scope="col">Fix</th></tr></thead><tbody>${glance}</tbody></table></div>` : '<p class="card">No static issues detected. This does <strong>not</strong> mean the project is release-ready; other checks were not run.</p>'}
-<h2>Findings</h2>${cards || '<p class="card">None.</p>'}
+<h2>Findings by folder</h2>${heat ? `<ul class="card">${heat}</ul>` : '<p class="card">No findings, so there is no folder heat map.</p>'}
+<h2>Findings</h2><div class="filters" role="radiogroup" aria-label="Filter by severity">${filter('sev-all', 'All')}${filter('sev-critical', 'Critical')}${filter('sev-high', 'High')}${filter('sev-medium', 'Medium')}${filter('sev-low', 'Low')}</div>${cards || '<p class="card">None.</p>'}
 ${report.waived && report.waived.length ? `<h2>Waived findings</h2><div class="card" style="overflow-x:auto"><p>Waived by ${e(report.config.file)}. Each waiver has an owner, a reason and an expiry date.</p><table><thead><tr><th scope="col">Rule</th><th scope="col">Where</th><th scope="col">Owner</th><th scope="col">Expires</th><th scope="col">Reason</th></tr></thead><tbody>${report.waived.map((w) => row([`<code>${e(w.ruleId)}</code>`, `<code>${e(`${w.path}${w.line ? ':' + w.line : ''}`)}</code>`, e(w.owner), e(w.expires), e(w.reason)])).join('')}</tbody></table></div>` : ''}
 ${report.baselined && report.baselined.length ? `<h2>Baselined findings</h2><div class="card"><p>${e(report.baselined.length)} finding(s) match the baseline named in ${e(report.config.file)}. They do not count against the gate. New findings do.</p></div>` : ''}
 ${report.trend ? `<h2>Trend</h2><div class="card"><p>Last ${e(report.trend.runs)} recorded run(s). Decision <code aria-label="decision history">${e(report.trend.decision)}</code> (low is NO_GO, high is ready). Findings <code aria-label="finding count history">${e(report.trend.findings)}</code>.${report.trend.coverageLines ? ` Line coverage <code aria-label="coverage history">${e(report.trend.coverageLines)}</code>.` : ''}</p></div>` : ''}

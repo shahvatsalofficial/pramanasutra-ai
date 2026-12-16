@@ -1,0 +1,20 @@
+[
+  {"group": "Start here", "q": "What is it?", "a": "PramanaSutra is an offline release check. It writes a decision with proof."},
+  {"group": "Start here", "q": "Who needs it?", "a": "A developer, a QA lead, or a release reviewer who wants proof before shipping."},
+  {"group": "Start here", "q": "Does it run my tests?", "a": "No. You run your tests. You pass the result file. This tool does not run them."},
+  {"group": "Start here", "q": "Do I need an API key or an account?", "a": "No. The CLI stays offline. Skills use the model already in your IDE."},
+  {"group": "Start here", "q": "Can I use it with no internet?", "a": "Yes. After install, the command makes no network call."},
+  {"group": "What does the gate mean", "q": "What does READY mean?", "a": "Every check passed. A person still decides. It is never a deploy order."},
+  {"group": "What does the gate mean", "q": "Can it approve a release?", "a": "No. Ready still needs a person. Automated deployment stays off."},
+  {"group": "What does the gate mean", "q": "Why did I get REVIEW_REQUIRED?", "a": "Something is missing or unverified. A scan with no evidence file stays in review."},
+  {"group": "Evidence", "q": "Is a passing JSON file proof?", "a": "No. A person can type that file. A signature needs a key you supply."},
+  {"group": "Evidence", "q": "Can someone fake the evidence?", "a": "Yes, without your key. With a key, verify checks the signature offline."},
+  {"group": "Security and privacy", "q": "Does it send my code anywhere?", "a": "No. The scan makes no network call and has no telemetry."},
+  {"group": "Security and privacy", "q": "Is the signing Sigstore?", "a": "No. Signing is a local hash or a supplied Ed25519 key."},
+  {"group": "Reports", "q": "How do I read the report?", "a": "Open report.html. The hero shows the decision, the reasons, and the evidence state."},
+  {"group": "Reports", "q": "How do I hide paths when I share?", "a": "Add --anonymize. Paths become short hashes. The CLI does not write a PDF."},
+  {"group": "Troubleshooting", "q": "How do I waive a finding?", "a": "Put an owner, a reason, and an expiry in pramanasutra.config.json. Unknown keys fail closed."},
+  {"group": "Troubleshooting", "q": "Where is macOS?", "a": "macOS CI is not scheduled. A queued job is not a pass."},
+  {"group": "For managers and auditors", "q": "Does it replace SonarQube or Snyk?", "a": "No. Use those tools for their job. This gate reads the evidence you supply."},
+  {"group": "For managers and auditors", "q": "How accurate are the rules?", "a": "Fixture checks are a regression lock. They are not a field-accuracy number."}
+]

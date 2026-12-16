@@ -179,7 +179,7 @@ const ICON = {
   plug: I('<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8ZM12 18v4"/>'),
   github: I('<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>')
 };
-const HEAD_THEME = `<script>try{var t=localStorage.getItem('ps-theme-v2');document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}catch(e){document.documentElement.setAttribute('data-theme','light')}</script>`;
+const HEAD_THEME = `<script>try{var t=localStorage.getItem('ps-theme-v2');document.documentElement.setAttribute('data-theme',t==='dark'||t==='mix'||t==='light'?t:'light')}catch(e){document.documentElement.setAttribute('data-theme','light')}</script>`;
 
 function head({ title, desc, url, type, extra = '' }) {
   return `<!doctype html>
@@ -191,15 +191,20 @@ function head({ title, desc, url, type, extra = '' }) {
 <meta name="description" content="${esc(desc)}">
 <meta name="author" content="Vatsal Shah">
 <meta name="robots" content="index,follow">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#0B5D52">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:type" content="${type}">
 <meta property="og:url" content="${url}">
 <meta property="og:site_name" content="PramanaSutra AI">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${SITE}/brand/pack/png/social-card-1200x630.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${SITE}/brand/pack/png/social-card-1200x630.png">
 <link rel="canonical" href="${url}">
 <link rel="icon" href="brand/logo-mark.svg" type="image/svg+xml">
+<link rel="icon" href="brand/pack/png/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="brand/pack/png/apple-touch-icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 ${HEAD_THEME}
 ${extra}
 <style>${CSS}</style>
@@ -212,7 +217,7 @@ function topbar(active) {
 <header class="topbar">
 <div class="topbar-in">
 <button class="icon-btn menu-btn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation menu">${ICON.menu}</button>
-<a class="brand" href="index.html" aria-label="PramanaSutra AI home"><img class="logo-img" src="brand/logo-mark.svg" width="34" height="34" alt=""><span class="brand-name">PramanaSutra <b>AI</b></span><small class="ver">v${esc(pkg.version)}</small></a>
+<a class="brand" href="index.html" aria-label="PramanaSutra AI home"><img class="logo-img logo-mark" src="brand/logo-mark.svg" width="34" height="34" alt=""><img class="logo-word logo-word-light" src="brand/logo-horizontal-light.svg" width="180" alt="PramanaSutra AI"><img class="logo-word logo-word-dark" src="brand/logo-horizontal-dark.svg" width="180" alt=""><span class="brand-name">PramanaSutra <b>AI</b></span><small class="ver">v${esc(pkg.version)}</small></a>
 <nav class="topnav" aria-label="Main">${links.map(([h, t, k]) => `<a href="${h}"${active === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 <div class="search"><label class="sr" for="q">Search documentation</label>${ICON.search}<input id="q" type="search" placeholder="Search the docs" autocomplete="off" aria-controls="results" aria-expanded="false"><kbd aria-hidden="true">/</kbd><ul id="results" role="listbox" hidden></ul></div>
 <button class="icon-btn theme-btn" type="button" aria-label="Switch to dark theme" aria-pressed="false"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
@@ -236,7 +241,7 @@ function footer() {
   return `<footer class="site-foot"><div class="foot-in">
 <div class="foot-brand"><a class="brand" href="index.html"><img class="logo-img" src="brand/logo-mark.svg" width="34" height="34" alt=""><span class="brand-name">PramanaSutra <b>AI</b></span></a><p>An offline QA and release check. Evidence first. A person decides.</p><p class="fine">Created by <a href="${AUTHOR}" rel="noopener">Vatsal Shah</a> · <a href="${AUTHOR}" rel="noopener">shahvatsal.com</a> · Apache-2.0</p></div>
 ${GROUPS.map((g) => `<div><p class="foot-title">${esc(g.name)}</p><ul>${g.files.filter((f) => byFile[f]).slice(0, 4).map((f) => `<li><a href="${byFile[f].out}">${esc(byFile[f].title)}</a></li>`).join('')}</ul></div>`).join('')}
-<div><p class="foot-title">Project</p><ul><li><a href="${REPO}" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/pramanasutra" rel="noopener">npm</a></li><li><a href="${REPO}/issues" rel="noopener">Report a bug</a></li><li><a href="${REPO}/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li><li><a href="${REPO}/blob/main/SECURITY.md" rel="noopener">Security</a></li></ul></div>
+<div><p class="foot-title">Project</p><ul><li><a href="${REPO}" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/pramanasutra" rel="noopener">npm</a></li><li><a href="${REPO}/issues" rel="noopener">Report a bug</a></li><li><a href="${REPO}/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li><li><a href="${REPO}/blob/main/SECURITY.md" rel="noopener">Security</a></li><li><a href="brand/pack/brand-kit.html">Brand kit</a></li></ul></div>
 </div><p class="legal">Version ${esc(pkg.version)}. Decision support, not a certification, compliance attestation or legal advice. Product names belong to their owners; no affiliation is implied.</p></footer>`;
 }
 
@@ -303,14 +308,7 @@ function landing() {
     ['lock', 'Safe by design', 'Read-only on your project. Symbolic links are skipped. Every value in a report is escaped. No network calls.'],
     ['plug', 'Works with your AI IDE', 'Seventeen portable skills for Claude Code, Cursor, Codex, GitHub Copilot and Gemini CLI. No extra API key.']
   ].map(([ic, t, p]) => `<article class="feat"><span class="feat-ic">${ICON[ic]}</span><h3>${t}</h3><p>${p}</p></article>`).join('');
-const faq = [
-    ['Does it run my tests?', 'No. You run them with your own tool and hand over the result as an evidence file. The report states that the tool did not execute tests.'],
-    ['Can it approve a release?', 'No. The best result is READY_FOR_HUMAN_APPROVAL, and the gate always records automatedDeploymentAuthorized: false. A person decides.'],
-    ['Is a passing JSON file proof?', 'No. The report labels evidence none, unbound or ci-environment. None of those is a signature, and a person can still type the file by hand.'],
-    ['Do I need an API key or an account?', 'No. The CLI is offline with zero runtime dependencies. The skills use the model already in your IDE.'],
-    ['How accurate are the rules?', 'On the six committed fixtures every expected finding is found and none is extra. The author wrote those fixtures, so that is a regression check, not field accuracy.'],
-    ['Where is macOS?', 'macOS is not on the required CI matrix. Hosted macOS jobs were cancelled in the queue with zero steps. That is not a pass.']
-  ];
+const faq = JSON.parse(readFileSync(path.join(root, 'packages', 'cli', 'faq.json'), 'utf8')).map((item) => [item.q, item.a]);
   const docsGrid = GROUPS.map((g) => `<div class="dgroup"><h3>${esc(g.name)}</h3><p>${esc(g.blurb)}</p><ul>${g.files.filter((f) => byFile[f]).map((f) => `<li><a href="${byFile[f].out}">${esc(byFile[f].title)}</a><span>${byFile[f].minutes} min</span></li>`).join('')}</ul></div>`).join('');
   const faqLd = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
   const swLd = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'PramanaSutra AI', applicationCategory: 'DeveloperApplication', operatingSystem: 'Windows, macOS, Linux', softwareVersion: pkg.version, license: 'https://www.apache.org/licenses/LICENSE-2.0', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, description: desc, author: { '@type': 'Person', name: 'Vatsal Shah', url: AUTHOR }, codeRepository: REPO, url: `${SITE}/` };
@@ -331,7 +329,7 @@ ${sidebar(null).replace('class="sidebar"', 'class="sidebar drawer-only"')}
 <div class="hero-art">${fig('diagrams/overview.svg', 'Your project files, test results and policy go into the pramanasutra command. It writes four report files and an exit code, and a person decides.', { cls: 'hero-fig' })}</div>
 </div></section>
 <section class="statband" aria-label="Facts about this version"><div class="wrap"><ul>
-<li><b>109</b><span>catalogue rules</span></li><li><b>17</b><span>agent skills</span></li><li><b>4</b><span>report files</span></li><li><b>0</b><span>runtime dependencies</span></li><li><b>163</b><span>tests, 0 fail, 2026-12-16</span></li>
+<li><b>109</b><span>catalogue rules</span></li><li><b>17</b><span>agent skills</span></li><li><b>4</b><span>report files</span></li><li><b>0</b><span>runtime dependencies</span></li><li><b>164</b><span>tests, 0 fail, 2026-12-16</span></li>
 </ul></div></section>
 <section class="sec"><div class="wrap"><p class="kicker">What it does</p><h2>Honest answers, with receipts</h2><p class="sub">Most tools tell you a build is green. This one tells you what was checked, what was claimed, and what nobody proved.</p><div class="feat-grid">${features}</div></div></section>
 <section class="sec alt"><div class="wrap"><p class="kicker">How it works</p><h2>Three steps. Five minutes.</h2>
@@ -350,7 +348,7 @@ ${fig('diagrams/gate-flow.svg', 'The release gate: a blocking finding or failing
 <section class="sec alt"><div class="wrap"><p class="kicker">Documentation</p><h2>Everything, organised by what you need</h2><div class="dgrid">${docsGrid}</div></div></section>
 <section class="sec"><div class="wrap narrow"><p class="kicker">What it does not do</p><h2>Limits, stated plainly</h2><ul class="limits">
 <li>It does not run your tests, a browser, a load generator or a vulnerability scanner. Secret and workflow checks are text patterns, not a CVE feed.</li>
-<li>Evidence is not signed. A hand-written file can look like a CI file.</li>
+<li>A signature needs a key you supply. Without that key, a hand-written file can look like a CI file. It is not Sigstore.</li>
 <li>Fixture precision is a regression lock written by the rule author, not field accuracy.</li>
 <li>Skills are instructions. No one has yet published a live smoke test inside each AI IDE.</li>
 <li>Required CI is Ubuntu and Windows on Node 20, 22 and 24. macOS is not scheduled.</li>
@@ -373,6 +371,8 @@ for (const name of ['samples', 'proof', 'audit', 'diagrams', 'brand']) copyInto(
 const urls = ['index.html', ...docs.map((d) => d.out)];
 writeFileSync(path.join(outDir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}/${u}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(path.join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\n# Explicit allow for answer engines and LLM crawlers. This documentation is meant to be found.\nUser-agent: GPTBot\nAllow: /\nUser-agent: OAI-SearchBot\nAllow: /\nUser-agent: ChatGPT-User\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Applebot\nAllow: /\nUser-agent: CCBot\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+writeFileSync(path.join(outDir, 'manifest.webmanifest'), `${JSON.stringify({ name: 'PramanaSutra AI', short_name: 'PramanaSutra', start_url: './index.html', display: 'standalone', background_color: '#F7FBFA', theme_color: '#0B5D52', icons: [{ src: 'brand/pack/png/favicon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'brand/logo-mark.svg', sizes: 'any', type: 'image/svg+xml' }] }, null, 2)}\n`);
+writeFileSync(path.join(outDir, 'sw.js'), `const CACHE='ps-docs-083';self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(event)=>event.waitUntil(self.clients.claim()));self.addEventListener('fetch',(event)=>{if(event.request.method!=='GET')return;event.respondWith(fetch(event.request).then((res)=>{const copy=res.clone();caches.open(CACHE).then((box)=>box.put(event.request,copy));return res;}).catch(()=>caches.match(event.request)));});\n`);
 
 const docsRoot = path.join(root, 'docs');
 const mirror = (s, d) => {
