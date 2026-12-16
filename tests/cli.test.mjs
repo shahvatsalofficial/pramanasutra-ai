@@ -12,6 +12,7 @@ import { loadPolicy } from '../packages/cli/lib/policy.mjs';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
 import { DEFAULT_POLICY } from '../packages/cli/lib/policy.mjs';
 import { playgroundDecision } from '../packages/cli/lib/playground.mjs';
+import { scoreAllows, badgeAllows } from '../scripts/scorecard-floor.mjs';
 import { escapeHtml, html, markdown, sarif } from '../packages/cli/lib/report.mjs';
 import { text } from '../packages/cli/lib/i18n.mjs';
 import { installSkills, listAgents } from '../packages/cli/lib/installer.mjs';
@@ -961,6 +962,21 @@ test('release-check policy maxSkipAgeDays reaches SKIP_AGED', () => temp((folder
   assert.equal(JSON.parse(wide.stdout).findings.some((item) => item.ruleId === 'SKIP_AGED'), false, wide.stdout);
 }));
 
+test('scorecard floor rejects a drop and keeps the measured 6.7', () => {
+  assert.equal(scoreAllows(6.7, 6.7), true);
+  assert.equal(scoreAllows(6.8, 6.7), true);
+  assert.equal(scoreAllows(6.6, 6.7), false);
+  assert.equal(badgeAllows('passing', 'passing'), true);
+  assert.equal(badgeAllows('silver', 'passing'), true);
+  assert.equal(badgeAllows('in_progress', 'passing'), false);
+  const floor = JSON.parse(fs.readFileSync(path.join(root, 'documents', 'pramanasutra', 'proof', 'scorecard-floor.json'), 'utf8'));
+  assert.equal(floor.score, 6.7);
+  assert.equal(floor.badgeLevel, 'passing');
+  assert.equal(floor.badgePercentage, 100);
+  const docker = fs.readFileSync(path.join(root, 'packaging', 'Dockerfile'), 'utf8');
+  assert.match(docker, /node:24\.15\.0-bookworm-slim@sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d/);
+});
+
 test('playground matches the three gate outcomes', () => {
   const inventory = { testFiles: ['a.test.js'], ciWorkflows: ['.github/workflows/ci.yml'], partial: false, head: 'abc' };
   const policy = { ...DEFAULT_POLICY, requireLicense: false };
@@ -981,7 +997,7 @@ test('playground matches the three gate outcomes', () => {
   assert.equal(playgroundDecision({ blocking: 0, evidence: 'failing' }).decision, failing.decision);
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8').split(/\r?\n/);
   assert.ok(readme.length <= 160, String(readme.length));
-  assert.ok(readme.some((line) => line.includes('Version 0.8.4')));
+  assert.ok(readme.some((line) => line.includes('Version 0.8.5')));
   const page = fs.readFileSync(path.join(root, 'docs', 'playground.html'), 'utf8');
   assert.match(page, /function playgroundDecision/);
   assert.equal(page.includes('<script src='), false);

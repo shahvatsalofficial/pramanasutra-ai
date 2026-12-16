@@ -1,0 +1,30 @@
+{
+  "score": 6.7,
+  "scorecardVersion": "v5.7.0",
+  "commit": "a9dd81fbba9720201bff6671f04b6ad64af1939a",
+  "measuredAt": "2026-12-16T17:10:53Z",
+  "run": "49855659940",
+  "badgeLevel": "passing",
+  "badgePercentage": 100,
+  "badgeUpdatedAt": "2026-12-07T19:59:11.505Z",
+  "checks": [
+    { "name": "Code-Review", "score": 0, "reason": "Found 0/11 approved changesets -- score normalized to 0" },
+    { "name": "Dependency-Update-Tool", "score": 10, "reason": "update tool detected" },
+    { "name": "Maintained", "score": 0, "reason": "project was created within the last 90 days" },
+    { "name": "Dangerous-Workflow", "score": 10, "reason": "no dangerous workflow patterns detected" },
+    { "name": "Token-Permissions", "score": 9, "reason": "detected GitHub workflow tokens with excessive permissions" },
+    { "name": "Security-Policy", "score": 10, "reason": "security policy file detected" },
+    { "name": "Binary-Artifacts", "score": 10, "reason": "no binaries found in the repo" },
+    { "name": "CII-Best-Practices", "score": 5, "reason": "badge detected: Passing" },
+    { "name": "Pinned-Dependencies", "score": 9, "reason": "packaging/Dockerfile image was not pinned by hash" },
+    { "name": "Vulnerabilities", "score": 10, "reason": "0 existing vulnerabilities detected" },
+    { "name": "SAST", "score": 10, "reason": "SAST tool is run on all commits" },
+    { "name": "License", "score": 10, "reason": "license file detected" },
+    { "name": "Signed-Releases", "score": 0, "reason": "GitHub releases v0.8.0 through v0.8.3 have no signature or provenance" },
+    { "name": "Packaging", "score": 10, "reason": "packaging workflow detected" },
+    { "name": "Fuzzing", "score": 0, "reason": "project is not fuzzed" },
+    { "name": "Branch-Protection", "score": -1, "reason": "github.token cannot read classic branch protection" },
+    { "name": "Contributors", "score": 0, "reason": "0 contributing companies or organizations" },
+    { "name": "CI-Tests", "score": 10, "reason": "11 out of 11 merged PRs checked by a CI test" }
+  ]
+}

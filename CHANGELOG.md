@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.5 - 2026-12-16
+
+### Added
+- `packaging/Dockerfile` pins `node:24.15.0-bookworm-slim` to the digest measured from the registry on 2026-12-16 (`sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d`). Scorecard had flagged that tag as unpinned.
+- `documents/pramanasutra/proof/scorecard-floor.json` records the Scorecard run `49855659940` on `a9dd81f`: score 6.7, Scorecard v5.7.0, 2026-12-16T17:10:53Z. The OpenSSF badge on 2026-12-07 is Passing, with `badge_percentage_0` 100. The Scorecard workflow fails when a new score is below 6.7 or the badge drops below Passing. An equal score passes.
+
+### Not claimed
+- The headline is not higher than 6.7. An older note of 7.3 on `b27fc3c` is not the current measurement. Code-Review is 0 (0/11 approved changesets). Maintained is 0 because the repository was created within 90 days. Signed-Releases is 0 because GitHub releases v0.8.0 through v0.8.3 have no signature or provenance. Fuzzing is 0. Branch-Protection is an error because `github.token` cannot read classic branch protection. OpenSSF Gold was not submitted. macOS CI stays unscheduled. No five-person reading test. No VoiceOver or NVDA pass. `shahvatsal.com` was not edited. The Action colour stays green.
+
 ## 0.8.4 - 2026-12-16
 
 ### Added

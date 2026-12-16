@@ -12,7 +12,7 @@ Stop shipping on "the tests passed." Get a release decision with proof. Offline.
 [![npm](https://img.shields.io/npm/v/pramanasutra.svg)](https://www.npmjs.com/package/pramanasutra)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-0B5D52)
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.4. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.5. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
 
 ## 60-second start
 
@@ -61,7 +61,7 @@ Longer paths: [user guide](https://shahvatsalofficial.github.io/pramanasutra-ai/
 
 ## Honest limits
 
-The CLI makes no network call and has no telemetry. It does not run your tests. Signing is a local hash or a supplied Ed25519 key, not Sigstore. macOS CI is not scheduled. OpenSSF Gold is not earned. Scorecard is not 10. Details: [testing](https://shahvatsalofficial.github.io/pramanasutra-ai/11-testing-and-proof.html) and [CHANGELOG](CHANGELOG.md).
+The CLI makes no network call and has no telemetry. It does not run your tests. Signing is a local hash or a supplied Ed25519 key, not Sigstore. macOS CI is not scheduled. OpenSSF Gold is not earned. Scorecard measured 6.7 on 2026-12-16. Not 10. Details: [testing](https://shahvatsalofficial.github.io/pramanasutra-ai/11-testing-and-proof.html) and [CHANGELOG](CHANGELOG.md).
 
 ## FAQ
 

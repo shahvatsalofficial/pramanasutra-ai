@@ -30,3 +30,11 @@ jobs:
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: scorecard.sarif
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: scorecard.json
+          results_format: json
+          publish_results: false
+          repo_token: "${{ secrets.SCORECARD_TOKEN || github.token }}"
+      - name: Fail if Scorecard or the OpenSSF passing badge drops
+        run: node scripts/scorecard-floor.mjs --results scorecard.json --badge-url https://www.bestpractices.dev/projects/17646.json
