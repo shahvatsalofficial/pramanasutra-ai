@@ -959,6 +959,33 @@ test('release-check policy maxSkipAgeDays reaches SKIP_AGED', () => temp((folder
   assert.equal(JSON.parse(wide.stdout).findings.some((item) => item.ruleId === 'SKIP_AGED'), false, wide.stdout);
 }));
 
+test('faq stays short and anonymize hashes report paths', () => temp((folder) => {
+  const faq = run(['faq']);
+  assert.equal(faq.status, 0, faq.stderr);
+  const plain = spawnSync(process.execPath, [cli, 'version'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(plain.stdout.includes('A person decides'), false);
+  assert.match(faq.stdout, /Does it run my tests\?/);
+  const items = JSON.parse(fs.readFileSync(path.join(root, 'packages', 'cli', 'faq.json'), 'utf8'));
+  for (const item of items) {
+    for (const sentence of item.a.split(/(?<=[.!?])\s+/)) {
+      const words = sentence.trim().split(/\s+/).filter(Boolean);
+      assert.ok(words.length <= 20, sentence);
+    }
+  }
+  put(folder, 'tests/alpha.test.js', 'test.only("focused", () => {});\n');
+  const res = run(['scan', '--path', folder, '--anonymize', '--json', '--no-report']);
+  assert.equal(res.status, 2, res.stderr);
+  const report = JSON.parse(res.stdout);
+  assert.equal(report.anonymized, true);
+  assert.match(report.findings[0].evidence.path, /^path:[0-9a-f]{12}$/);
+  const page = html(report);
+  assert.match(page, /default-src 'none'/);
+  assert.equal(page.includes('<script'), false);
+  assert.match(page, /data:image\/svg\+xml/);
+  assert.match(page, /Findings by folder/);
+}));
+
 test('evidence schema file names the 1.1 contract', () => {
   const schema = JSON.parse(fs.readFileSync(path.join(root, 'schemas', 'evidence-1.1.0.schema.json'), 'utf8'));
   assert.equal(schema.$id, 'https://pramanasutra.dev/schema/evidence-1.1.0.json');

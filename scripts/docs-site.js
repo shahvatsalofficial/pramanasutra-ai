@@ -11,11 +11,14 @@ function applyTheme(theme) {
     b.setAttribute('aria-pressed', String(theme === 'dark'));
     b.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
   });
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'dark' ? '#0a1112' : '#0f766e');
+  const color = theme === 'light' ? '#0B5D52' : '#0A1614';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', color);
 }
-applyTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+const saved = store.get(KEY);
+applyTheme(saved === 'dark' || saved === 'mix' || saved === 'light' ? saved : (root.getAttribute('data-theme') || 'light'));
 document.querySelectorAll('.theme-btn').forEach((b) => b.addEventListener('click', () => {
-  const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  const order = ['light', 'dark', 'mix'];
+  const next = order[(order.indexOf(root.getAttribute('data-theme')) + 1) % order.length];
   applyTheme(next);
   store.set(KEY, next);
 }));
@@ -126,6 +129,9 @@ q?.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') { event.preventDefault(); (opts[active >= 0 ? active : 0]).click(); }
 });
 document.addEventListener('click', (event) => { if (!event.target.closest('.search')) hideResults(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register(new URL('sw.js', location.href)).catch(() => {});
+}
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') setDrawer(false);
   if (event.key === '/' && document.activeElement !== q && !event.metaKey && !event.ctrlKey && !event.altKey && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) {

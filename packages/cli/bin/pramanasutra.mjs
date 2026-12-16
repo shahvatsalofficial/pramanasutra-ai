@@ -18,7 +18,7 @@ import { compareRuns, compareText, listRuns, readRunFile, recordRun, trendOf } f
 import { migrateDocument } from '../lib/migrate.mjs';
 import { gateWorkspaces, workspaceMarkdown } from '../lib/workspaces.mjs';
 import { handleMcp } from '../lib/mcp.mjs';
-import { markdown, sarif, writeReports } from '../lib/report.mjs';
+import { anonymizeReport, markdown, sarif, writeReports } from '../lib/report.mjs';
 import { writeImpactJson } from '../lib/impact.mjs';
 import { supportedIdes, listAgents, installSkills, uninstallSkills } from '../lib/installer.mjs';
 import { assessIntel, briefDeltas, briefText, parseNpmLock, publishCheck, scanAgentTree, toCycloneDx, verifyIntelBundle } from '../lib/intel.mjs';
@@ -27,10 +27,11 @@ const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../
 const HELP = `PramanaSutra AI v${VERSION} — evidence-first QA & release review (by Vatsal Shah)
 Usage:
   pramanasutra version
+  pramanasutra faq [--json]
   pramanasutra doctor [--json] [--path <dir>] [--policy <file>] [--evidence <file>]
   pramanasutra explain <RULE_ID|PS-E000> [--json]   (explain --list prints every rule id)
   pramanasutra agents list [--json]
-  pramanasutra scan --path <dir> [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github|sonar|comment] [--fail-on critical|high|medium|low] [--lang <code>]
+  pramanasutra scan --path <dir> [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--anonymize] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github|sonar|comment] [--fail-on critical|high|medium|low] [--lang <code>]
   pramanasutra release-check --path <dir> [--evidence <file>] [--attestation <file>] [--policy <file>] [--changed] [--base <ref>] [--changed-since <ref>] [--out <dir>] [--no-report] [--no-config] [--hygiene] [--history] [--summary] [--json] [--quiet] [--format json|sarif|md|junit|codequality|github|sonar|comment] [--fail-on critical|high|medium|low]
   pramanasutra workspaces --path <dir> [--evidence <file>] [--policy <file>] [--changed] [--base <ref>] [--affected] [--out <dir>] [--json]
   pramanasutra config init --path <dir> [--out <file>] [--force]
@@ -88,8 +89,8 @@ function assign(flags, key, value) {
   if ((key === 'base' || key === 'since' || key === 'changed-since') && (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(value) || value.includes('..'))) throw new Error('--base must be a git ref such as main or origin/main');
   flags[key] = value;
 }
-const OPTION_FLAG = new Set(['--hygiene','--history','--affected','--summary','--no-config','--list','--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel']);
-const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate'];
+const OPTION_FLAG = new Set(['--hygiene','--history','--affected','--summary','--no-config','--list','--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel','--anonymize']);
+const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate','faq'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
@@ -132,7 +133,17 @@ export function main(rawArgs=process.argv.slice(2)) {
     if (flags['changed-since']) { flags.changed = true; flags.base = flags['changed-since']; }
     const pubkey = flags.pubkey ? readRegular(flags.pubkey, 20_000, '--pubkey must be a regular file (not a symlink)').toString('utf8') : null;
     if(command==='help' || command==='--help' || command==='-h' || words.includes('--help') || words.includes('-h')) {console.log(HELP);return 0;}
-    if(command==='version' || command==='--version' || command==='-v') {emit(flags.json?{product:'PramanaSutra AI',version:VERSION}:`PramanaSutra AI ${VERSION}`,!!flags.json);return 0;}
+    if(command==='version' || command==='--version' || command==='-v') {
+      const line = process.env.NO_COLOR ? `PramanaSutra AI ${VERSION}` : `PramanaSutra AI ${VERSION}\nOffline QA and release check. A person decides.`;
+      emit(flags.json?{product:'PramanaSutra AI',version:VERSION,offline:true}:line,!!flags.json);return 0;
+    }
+    if(command==='faq') {
+      const file = new URL('../faq.json', import.meta.url);
+      const items = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (flags.json) emit({ items }, true);
+      else for (const item of items) console.log(`${item.q}\n${item.a}\n`);
+      return 0;
+    }
     if(command==='doctor') {
       const probe = runDoctor({ cwd: flags.path ? path.resolve(flags.path) : process.cwd(), policyFile: flags.policy || null, evidenceFile: flags.evidence || null });
       const obj={product:'PramanaSutra AI',version:VERSION,node:process.version,platform:process.platform,ok:probe.ok,offline:true,aiInference:false,root:process.cwd(),checks:probe.checks};
@@ -484,6 +495,7 @@ export function main(rawArgs=process.argv.slice(2)) {
         recordRun(root, report, { keep: config ? config.historyKeep : 50 });
         report.trend = trendOf(listRuns(root));
       }
+      if (flags.anonymize) anonymizeReport(report);
       const write = !flags['no-report'] && !(flags.json && !flags.out) && flags.format !== 'json';
       const outDir = flags.out || 'pramanasutra-reports';
       const outputs = write ? writeReports(report, outDir) : [];

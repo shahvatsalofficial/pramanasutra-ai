@@ -1,4 +1,7 @@
 name: PramanaSutra
+branding:
+  icon: shield
+  color: green
 description: >-
   Install one published pramanasutra version from npm and run one offline command.
   The install reaches the npm registry. The command does not. It does not run the project's tests.

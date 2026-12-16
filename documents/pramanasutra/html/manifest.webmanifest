@@ -1,0 +1,20 @@
+{
+  "name": "PramanaSutra AI",
+  "short_name": "PramanaSutra",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F7FBFA",
+  "theme_color": "#0B5D52",
+  "icons": [
+    {
+      "src": "brand/pack/png/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "brand/logo-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
