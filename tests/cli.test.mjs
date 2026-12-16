@@ -10,6 +10,8 @@ import { loadEvidence, classifyEvidence, validateEvidence } from '../packages/cl
 import { ingestText } from '../packages/cli/lib/ingest.mjs';
 import { loadPolicy } from '../packages/cli/lib/policy.mjs';
 import { scanProject, evaluateGate } from '../packages/cli/lib/scanner.mjs';
+import { DEFAULT_POLICY } from '../packages/cli/lib/policy.mjs';
+import { playgroundDecision } from '../packages/cli/lib/playground.mjs';
 import { escapeHtml, html, markdown, sarif } from '../packages/cli/lib/report.mjs';
 import { text } from '../packages/cli/lib/i18n.mjs';
 import { installSkills, listAgents } from '../packages/cli/lib/installer.mjs';
@@ -958,6 +960,32 @@ test('release-check policy maxSkipAgeDays reaches SKIP_AGED', () => temp((folder
   assert.equal(JSON.parse(tight.stdout).findings.some((item) => item.ruleId === 'SKIP_AGED'), true, tight.stdout);
   assert.equal(JSON.parse(wide.stdout).findings.some((item) => item.ruleId === 'SKIP_AGED'), false, wide.stdout);
 }));
+
+test('playground matches the three gate outcomes', () => {
+  const inventory = { testFiles: ['a.test.js'], ciWorkflows: ['.github/workflows/ci.yml'], partial: false, head: 'abc' };
+  const policy = { ...DEFAULT_POLICY, requireLicense: false };
+  const clean = { findings: [], inventory };
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const evidence = { schemaVersion: '1.0.0', source: 'local-executed', command: 'npm test', executedAt: '2026-12-16T10:00:00Z', exitCode: 0, passed: 1, failed: 0 };
+  const blocked = evaluateGate({ ...clean, findings: [{ severity: 'high', ruleId: 'X' }] }, null, policy, { now });
+  assert.equal(blocked.decision, 'NO_GO');
+  assert.equal(playgroundDecision({ blocking: 1, evidence: 'missing' }).decision, blocked.decision);
+  const review = evaluateGate(clean, null, policy, { now });
+  assert.equal(review.decision, 'REVIEW_REQUIRED', review.reasons.join(' | '));
+  assert.equal(playgroundDecision({ blocking: 0, evidence: 'missing' }).decision, review.decision);
+  const ready = evaluateGate(clean, evidence, policy, { now });
+  assert.equal(ready.decision, 'READY_FOR_HUMAN_APPROVAL', ready.reasons.join(' | '));
+  assert.equal(playgroundDecision({ blocking: 0, evidence: 'passing' }).decision, ready.decision);
+  const failing = evaluateGate(clean, { ...evidence, failed: 1, exitCode: 1 }, policy, { now });
+  assert.equal(failing.decision, 'NO_GO', failing.reasons.join(' | '));
+  assert.equal(playgroundDecision({ blocking: 0, evidence: 'failing' }).decision, failing.decision);
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8').split(/\r?\n/);
+  assert.ok(readme.length <= 160, String(readme.length));
+  assert.ok(readme.some((line) => line.includes('Version 0.8.4')));
+  const page = fs.readFileSync(path.join(root, 'docs', 'playground.html'), 'utf8');
+  assert.match(page, /function playgroundDecision/);
+  assert.equal(page.includes('<script src='), false);
+});
 
 test('faq stays short and anonymize hashes report paths', () => temp((folder) => {
   const faq = run(['faq']);
