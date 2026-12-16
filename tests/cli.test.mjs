@@ -980,7 +980,10 @@ test('scorecard floor rejects a drop and keeps the measured 6.7', () => {
 test('README FAQ repeats faq.json word for word', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const items = JSON.parse(fs.readFileSync(path.join(root, 'packages', 'cli', 'faq.json'), 'utf8'));
-  for (const item of items) assert.ok(readme.includes(`| ${item.q.replace(/\|/g, '\\|')} | ${item.a.replace(/\|/g, '\\|')} |`), `README lacks: ${item.q}`);
+  for (const item of items) {
+    assert.ok(!/[|\\]/.test(item.q + item.a), 'faq text must not contain a pipe or backslash: ' + item.q);
+    assert.ok(readme.includes('| ' + item.q + ' | ' + item.a + ' |'), 'README lacks: ' + item.q);
+  }
 });
 
 test('playground matches the three gate outcomes', () => {
