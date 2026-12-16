@@ -73,7 +73,12 @@ if (links.length && 'IntersectionObserver' in window) {
 }
 
 // Search
-const index = Array.isArray(window.__DOCS_INDEX__) ? window.__DOCS_INDEX__ : [];
+let index = [];
+let loading;
+function loadIndex() {
+  loading ??= fetch('search-index.json').then((r) => r.json()).then((d) => { index = Array.isArray(d) ? d : []; }).catch(() => {});
+  return loading;
+}
 const q = document.getElementById('q');
 const results = document.getElementById('results');
 let active = -1;
@@ -104,7 +109,9 @@ function showResults(items) {
   results.hidden = false;
   q?.setAttribute('aria-expanded', 'true');
 }
-q?.addEventListener('input', () => {
+q?.addEventListener('focus', () => { loadIndex(); });
+q?.addEventListener('input', async () => {
+  await loadIndex();
   const term = q.value.trim().toLowerCase();
   if (term.length < 2) { hideResults(); return; }
   const words = term.split(/\s+/);

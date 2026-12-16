@@ -272,7 +272,6 @@ ${next ? `<a class="next" href="${next.out}"><span>Next</span><b>${esc(next.titl
 ${toc}
   </div>
 ${footer()}
-<script>window.__DOCS_INDEX__=${JSON.stringify(searchIndex).replace(/</g, '\\u003c')};</script>
 <script>${JS}</script>
 </body>
 </html>
@@ -329,7 +328,7 @@ ${sidebar(null).replace('class="sidebar"', 'class="sidebar drawer-only"')}
 <div class="hero-art">${fig('diagrams/overview.svg', 'Your project files, test results and policy go into the pramanasutra command. It writes four report files and an exit code, and a person decides.', { cls: 'hero-fig' })}</div>
 </div></section>
 <section class="statband" aria-label="Facts about this version"><div class="wrap"><ul>
-<li><b>109</b><span>catalogue rules</span></li><li><b>17</b><span>agent skills</span></li><li><b>4</b><span>report files</span></li><li><b>0</b><span>runtime dependencies</span></li><li><b>166</b><span>tests, 0 fail, 2026-12-16</span></li>
+<li><b>109</b><span>catalogue rules</span></li><li><b>17</b><span>agent skills</span></li><li><b>4</b><span>report files</span></li><li><b>0</b><span>runtime dependencies</span></li><li><b>167</b><span>tests, 0 fail, 2026-12-16</span></li>
 </ul></div></section>
 <section class="sec"><div class="wrap"><p class="kicker">What it does</p><h2>Honest answers, with receipts</h2><p class="sub">Most tools tell you a build is green. This one tells you what was checked, what was claimed, and what nobody proved.</p><div class="feat-grid">${features}</div></div></section>
 <section class="sec alt"><div class="wrap"><p class="kicker">How it works</p><h2>Three steps. Five minutes.</h2>
@@ -357,7 +356,6 @@ ${fig('diagrams/gate-flow.svg', 'The release gate: a blocking finding or failing
 <section class="cta-band"><div class="wrap"><h2>Run it on your repository now</h2><p>One command, no account, nothing leaves your machine.</p><div class="install on-dark" role="group" aria-label="Install command"><span class="prompt" aria-hidden="true">$</span><code>npx pramanasutra release-check --path .</code><button class="copy-inline" type="button" aria-label="Copy command">${ICON.copy}<span>Copy</span></button></div><div class="cta center"><a class="btn light" href="00-start-here.html">Read the guide ${ICON.arrow}</a><a class="btn outline" href="${REPO}" rel="noopener">Star on GitHub</a></div></div></section>
 </main>
 ${footer()}
-<script>window.__DOCS_INDEX__=${JSON.stringify(searchIndex).replace(/</g, '\\u003c')};</script>
 <script>${JS}</script>
 </body>
 </html>
@@ -365,6 +363,7 @@ ${footer()}
 }
 
 mkdirSync(outDir, { recursive: true });
+writeFileSync(path.join(outDir, 'search-index.json'), JSON.stringify(searchIndex));
 docs.forEach((d, i) => writeFileSync(path.join(outDir, d.out), page(d, i)));
 writeFileSync(path.join(outDir, 'index.html'), landing());
 for (const name of ['samples', 'proof', 'audit', 'diagrams', 'brand']) copyInto(name);
@@ -372,7 +371,7 @@ const urls = ['index.html', 'playground.html', ...docs.map((d) => d.out)];
 writeFileSync(path.join(outDir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}/${u}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(path.join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\n# Explicit allow for answer engines and LLM crawlers. This documentation is meant to be found.\nUser-agent: GPTBot\nAllow: /\nUser-agent: OAI-SearchBot\nAllow: /\nUser-agent: ChatGPT-User\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Applebot\nAllow: /\nUser-agent: CCBot\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(path.join(outDir, 'manifest.webmanifest'), `${JSON.stringify({ name: 'PramanaSutra AI', short_name: 'PramanaSutra', start_url: './index.html', display: 'standalone', background_color: '#F7FBFA', theme_color: '#0B5D52', icons: [{ src: 'brand/pack/png/favicon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'brand/logo-mark.svg', sizes: 'any', type: 'image/svg+xml' }] }, null, 2)}\n`);
-writeFileSync(path.join(outDir, 'sw.js'), `const CACHE='ps-docs-086';self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(event)=>event.waitUntil(self.clients.claim()));self.addEventListener('fetch',(event)=>{if(event.request.method!=='GET')return;event.respondWith(fetch(event.request).then((res)=>{const copy=res.clone();caches.open(CACHE).then((box)=>box.put(event.request,copy));return res;}).catch(()=>caches.match(event.request)));});\n`);
+writeFileSync(path.join(outDir, 'sw.js'), `const CACHE='ps-docs-087';self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(event)=>event.waitUntil(self.clients.claim()));self.addEventListener('fetch',(event)=>{if(event.request.method!=='GET')return;event.respondWith(fetch(event.request).then((res)=>{const copy=res.clone();caches.open(CACHE).then((box)=>box.put(event.request,copy));return res;}).catch(()=>caches.match(event.request)));});\n`);
 const playgroundBody = readFileSync(path.join(root, 'packages', 'cli', 'lib', 'playground.mjs'), 'utf8').replace(/^\/\/.*\n/gm, '').replace('export function ', 'function ');
 writeFileSync(path.join(outDir, 'playground.html'), `<!doctype html>
 <html lang="en">

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.7 - 2026-12-17
+
+### Changed
+- The docs search index loads from `search-index.json` on first focus instead of sitting in every page.
+- Large blurred shadows and the hero gradients are gone, and `text-rendering: optimizeLegibility` is removed. Lighthouse mobile on the local docs homepage over five runs: median 91, range 84 to 99, accessibility 100. The machine was busy, so the range is wide.
+- The README FAQ now repeats `faq.json` word for word, and a test keeps it that way.
+
 ## 0.8.6 - 2026-12-17
 
 ### Changed

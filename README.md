@@ -12,7 +12,7 @@ Stop shipping on "the tests passed." Get a release decision with proof. Offline.
 [![npm](https://img.shields.io/npm/v/pramanasutra.svg)](https://www.npmjs.com/package/pramanasutra)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-0B5D52)
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.6. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.7. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
 
 ## 60-second start
 
@@ -65,16 +65,28 @@ The CLI makes no network call and has no telemetry. It does not run your tests. 
 
 ## FAQ
 
-`pramanasutra faq` prints the same answers as the docs.
+The same 18 answers as `pramanasutra faq` and the docs.
 
 | Question | Answer |
 |---|---|
-| Does it run my tests? | No. You run them and pass the result file. |
-| Does it send code anywhere? | No. The scan makes no network call. |
-| What does READY mean? | Checks passed. A person still decides. |
-| Can I waive a finding? | Yes. Owner, reason, and expiry. Unknown keys fail closed. |
-| Is it Sigstore? | No. |
-| Where is macOS? | Not scheduled. A queued job is not a pass. |
+| What is it? | PramanaSutra is an offline release check. It writes a decision with proof. |
+| Who needs it? | A developer, a QA lead, or a release reviewer who wants proof before shipping. |
+| Does it run my tests? | No. You run your tests. You pass the result file. This tool does not run them. |
+| Do I need an API key or an account? | No. The CLI stays offline. Skills use the model already in your IDE. |
+| Can I use it with no internet? | Yes. After install, the command makes no network call. |
+| What does READY mean? | Every check passed. A person still decides. It is never a deploy order. |
+| Can it approve a release? | No. Ready still needs a person. Automated deployment stays off. |
+| Why did I get REVIEW_REQUIRED? | Something is missing or unverified. A scan with no evidence file stays in review. |
+| Is a passing JSON file proof? | No. A person can type that file. A signature needs a key you supply. |
+| Can someone fake the evidence? | Yes, without your key. With a key, verify checks the signature offline. |
+| Does it send my code anywhere? | No. The scan makes no network call and has no telemetry. |
+| Is the signing Sigstore? | No. Signing is a local hash or a supplied Ed25519 key. |
+| How do I read the report? | Open report.html. The hero shows the decision, the reasons, and the evidence state. |
+| How do I hide paths when I share? | Add --anonymize. Paths become short hashes. The CLI does not write a PDF. |
+| How do I waive a finding? | Put an owner, a reason, and an expiry in pramanasutra.config.json. Unknown keys fail closed. |
+| Where is macOS? | macOS CI is not scheduled. A queued job is not a pass. |
+| Does it replace SonarQube or Snyk? | No. Use those tools for their job. This gate reads the evidence you supply. |
+| How accurate are the rules? | Fixture checks are a regression lock. They are not a field-accuracy number. |
 
 ## Reports
 
