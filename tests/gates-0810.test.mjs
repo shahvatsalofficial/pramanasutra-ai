@@ -138,24 +138,22 @@ test('protect CLI and reusable workflow files stay present', () => {
   const doc = JSON.parse(ok.stdout);
   assert.equal(doc.enforced, true);
 
-  const weak = path.join(os.tmpdir(), `ps-protect-${process.pid}.json`);
-  fs.writeFileSync(weak, JSON.stringify({
-    schemaVersion: '1.0.0',
-    branch: 'main',
-    requiredChecks: [],
-    requireReviews: false,
-    enforceAdmins: false,
-    allowForcePush: true,
-    allowDeletions: true,
-    bypassActors: ['bot']
-  }));
-  try {
+  temp((folder) => {
+    const weak = path.join(folder, 'weak-protect.json');
+    fs.writeFileSync(weak, JSON.stringify({
+      schemaVersion: '1.0.0',
+      branch: 'main',
+      requiredChecks: [],
+      requireReviews: false,
+      enforceAdmins: false,
+      allowForcePush: true,
+      allowDeletions: true,
+      bypassActors: ['bot']
+    }));
     const fail = run(['protect', '--input', weak]);
     assert.equal(fail.status, 2, fail.stderr + fail.stdout);
     assert.match(fail.stdout, /Bypass paths/);
-  } finally {
-    fs.rmSync(weak, { force: true });
-  }
+  });
 
   const reusable = fs.readFileSync(path.join(root, '.github', 'workflows', 'reusable-pramanasutra.yml'), 'utf8');
   assert.match(reusable, /workflow_call:/);

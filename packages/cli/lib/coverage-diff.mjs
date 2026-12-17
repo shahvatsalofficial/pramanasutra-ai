@@ -121,20 +121,27 @@ export function parseUnifiedDiffLines(text) {
   const changed = new Map();
   let file = null;
   for (const line of text.split(/\r?\n/)) {
-    const header = line.match(/^diff --git a\/(.+) b\/(.+)$/);
-    if (header) {
-      file = normPath(header[2]);
+    if (line.startsWith('diff --git a/') && line.includes(' b/')) {
+      const mid = line.indexOf(' b/');
+      if (mid > 12) file = normPath(line.slice(mid + 3));
       continue;
     }
-    const plus = line.match(/^\+\+\+ [ab]\/(.+)$/);
-    if (plus) {
-      file = normPath(plus[1]);
+    if (line.startsWith('+++ b/')) {
+      file = normPath(line.slice(6));
       continue;
     }
-    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
-    if (hunk && file && file !== '/dev/null') {
-      const start = Number(hunk[1]);
-      const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
+    if (line.startsWith('+++ a/')) {
+      file = normPath(line.slice(6));
+      continue;
+    }
+    if (line.startsWith('@@ ') && file && file !== '/dev/null') {
+      const plusAt = line.indexOf('+');
+      if (plusAt < 0) continue;
+      const end = line.indexOf(' ', plusAt);
+      const span = line.slice(plusAt + 1, end < 0 ? line.length : end);
+      const parts = span.split(',');
+      const start = Number(parts[0]);
+      const count = parts[1] === undefined ? 1 : Number(parts[1]);
       if (!Number.isInteger(start) || !Number.isInteger(count) || count < 0) continue;
       const key = ensureFileMap(changed, file);
       if (!key) continue;
