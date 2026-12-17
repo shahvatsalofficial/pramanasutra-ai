@@ -23,6 +23,7 @@ import { anonymizeReport, markdown, sarif, writeReports } from '../lib/report.mj
 import { writeImpactJson } from '../lib/impact.mjs';
 import { supportedIdes, listAgents, installSkills, uninstallSkills } from '../lib/installer.mjs';
 import { assessIntel, briefDeltas, briefText, parseNpmLock, publishCheck, scanAgentTree, toCycloneDx, verifyIntelBundle } from '../lib/intel.mjs';
+import { completionScript } from '../lib/completions.mjs';
 import { approvalFresh, approvalOf, auditFramework, exportBundle, installOfflineGuard, networkContacts, verifySelf, waiverEntry, writeWaiverFile } from '../lib/trust.mjs';
 
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version; } catch { return 'unknown'; } })();
@@ -30,6 +31,7 @@ const HELP = `PramanaSutra AI v${VERSION} — evidence-first QA & release review
 Usage:
   pramanasutra version
   pramanasutra faq [--json]
+  pramanasutra completions <bash|zsh|fish|powershell>
   pramanasutra doctor [--json] [--path <dir>] [--policy <file>] [--evidence <file>]
   pramanasutra explain <RULE_ID|PS-E000> [--json]   (explain --list prints every rule id)
   pramanasutra agents list [--json]
@@ -92,7 +94,7 @@ function assign(flags, key, value) {
   flags[key] = value;
 }
 const OPTION_FLAG = new Set(['--hygiene','--history','--affected','--summary','--no-config','--list','--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel','--anonymize','--offline','--network']);
-const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','verify-self','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate','faq','waive','approve','audit'];
+const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','verify-self','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate','faq','waive','approve','audit','completions'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
@@ -145,6 +147,10 @@ export function main(rawArgs=process.argv.slice(2)) {
       const items = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (flags.json) emit({ items }, true);
       else for (const item of items) console.log(`${item.q}\n${item.a}\n`);
+      return 0;
+    }
+    if(command==='completions') {
+      process.stdout.write(completionScript(words[1] || '', COMMANDS));
       return 0;
     }
     if(command==='verify-self') {
