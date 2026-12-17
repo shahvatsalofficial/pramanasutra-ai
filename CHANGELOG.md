@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.9 - 2026-12-17
+
+### Added
+- `completions <bash|zsh|fish|powershell>` prints a shell completion script. It lists command names and runs nothing.
+- CODEOWNERS routes `pramanasutra.config.json` and `.pramanasutra/config.json` to the maintainer, so waiver files need a review.
+
 ## 0.8.8 - 2026-12-17
 
 ### Added
