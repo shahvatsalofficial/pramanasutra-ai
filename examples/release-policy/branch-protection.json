@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "branch": "main",
+  "requiredChecks": [
+    "quality",
+    "workflows",
+    "secrets",
+    "dependency-review",
+    "CodeQL",
+    "analyze (javascript-typescript)",
+    "analyze (actions)",
+    "reusable / check",
+    "test (ubuntu-latest, 20)",
+    "test (ubuntu-latest, 22)",
+    "test (ubuntu-latest, 24)",
+    "test (windows-latest, 20)",
+    "test (windows-latest, 22)",
+    "test (windows-latest, 24)"
+  ],
+  "requireReviews": true,
+  "requiredReviewCount": 1,
+  "dismissStaleReviews": true,
+  "enforceAdmins": true,
+  "allowForcePush": false,
+  "allowDeletions": false,
+  "bypassActors": [],
+  "source": "local-policy"
+}

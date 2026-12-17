@@ -83,8 +83,20 @@ function validateCoverage(raw, errors) {
     const format = boundedText(raw.format, 80, 'coverage.format', errors);
     if (format !== null) coverage.format = format;
   }
+  if (raw.uncoveredFiles !== undefined) {
+    if (!Array.isArray(raw.uncoveredFiles)) errors.push('coverage.uncoveredFiles must be an array');
+    else if (raw.uncoveredFiles.length > 40) errors.push('coverage.uncoveredFiles must have at most 40 entries');
+    else {
+      const files = [];
+      for (let i = 0; i < raw.uncoveredFiles.length; i += 1) {
+        const name = boundedText(raw.uncoveredFiles[i], 500, `coverage.uncoveredFiles[${i}]`, errors);
+        if (name !== null) files.push(name);
+      }
+      if (files.length) coverage.uncoveredFiles = files;
+    }
+  }
   for (const key of Object.keys(raw)) {
-    if (!['linesPct', 'branchesPct', 'functionsPct', 'diffPct', 'format'].includes(key)) {
+    if (!['linesPct', 'branchesPct', 'functionsPct', 'diffPct', 'format', 'uncoveredFiles'].includes(key)) {
       errors.push(`coverage has unknown key: ${key}`);
     }
   }
@@ -356,7 +368,10 @@ export function classifyEvidence(evidence, context = {}) {
     }
     if (typeof context.minDiffCoverage === 'number' && typeof evidence.coverage.diffPct === 'number'
       && evidence.coverage.diffPct < context.minDiffCoverage) {
-      return { state: 'failing', reasons: [`Diff coverage ${evidence.coverage.diffPct} is below minDiffCoverage ${context.minDiffCoverage}.`] };
+      const files = Array.isArray(evidence.coverage.uncoveredFiles) && evidence.coverage.uncoveredFiles.length
+        ? ` Files to fix: ${evidence.coverage.uncoveredFiles.join(', ')}.`
+        : '';
+      return { state: 'failing', reasons: [`Diff coverage ${evidence.coverage.diffPct} is below minDiffCoverage ${context.minDiffCoverage}.${files}`] };
     }
   }
 

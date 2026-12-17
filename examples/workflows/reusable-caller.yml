@@ -1,0 +1,14 @@
+# Copy this file. One job calls the reusable workflow.
+name: PramanaSutra reusable caller
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    uses: shahvatsalofficial/pramanasutra-ai/.github/workflows/reusable-pramanasutra.yml@v0.8.10
+    with:
+      mode: doctor
+      node-version: "22"
