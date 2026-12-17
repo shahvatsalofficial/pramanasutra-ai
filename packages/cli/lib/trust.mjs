@@ -63,8 +63,8 @@ export function verifySelf(root) {
   const keyPath = path.join(root, 'packaging', 'keys', 'release-ed25519.pub.pem');
   let publicKeyPresent = false;
   try {
-    const stat = fs.lstatSync(keyPath);
-    publicKeyPresent = stat.isFile() && !stat.isSymbolicLink();
+    const text = fs.readFileSync(keyPath, 'utf8');
+    publicKeyPresent = text.includes('PUBLIC KEY');
   } catch { publicKeyPresent = false; }
   return {
     name: pkg.name,
@@ -100,11 +100,13 @@ export function waiverEntry({ rule, glob, reason, owner, expires, ticket }) {
 /** Insert a waiver into a config file. Creates a minimal file when none exists. */
 export function writeWaiverFile(file, entry) {
   let data = { schemaVersion: '1.0.0', waivers: [] };
-  if (fs.existsSync(file)) {
+  try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Config file must be a JSON object');
     data = parsed;
     if (!Array.isArray(data.waivers)) data.waivers = [];
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
   }
   data.waivers.push(entry);
   fs.mkdirSync(path.dirname(file), { recursive: true });
