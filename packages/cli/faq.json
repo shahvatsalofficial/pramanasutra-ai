@@ -16,5 +16,8 @@
   {"group": "Troubleshooting", "q": "How do I waive a finding?", "a": "Put an owner, a reason, and an expiry in pramanasutra.config.json. Unknown keys fail closed."},
   {"group": "Troubleshooting", "q": "Where is macOS?", "a": "macOS CI is not scheduled. A queued job is not a pass."},
   {"group": "For managers and auditors", "q": "Does it replace SonarQube or Snyk?", "a": "No. Use those tools for their job. This gate reads the evidence you supply."},
-  {"group": "For managers and auditors", "q": "How accurate are the rules?", "a": "Fixture checks are a regression lock. They are not a field-accuracy number."}
+  {"group": "For managers and auditors", "q": "How accurate are the rules?", "a": "Fixture checks are a regression lock. They are not a field-accuracy number."},
+  {"group": "CI", "q": "How do I call the reusable workflow?", "a": "Copy examples/workflows/reusable-caller.yml. One job calls the pinned reusable file."},
+  {"group": "CI", "q": "How do I gate changed-line coverage?", "a": "Run coverage-diff on lcov, Cobertura, or JaCoCo with a changed-line list."},
+  {"group": "CI", "q": "How do I audit branch protection offline?", "a": "Run protect on a local policy JSON. It lists bypass paths and exits 2 when unenforced."}
 ]

@@ -36,7 +36,12 @@
         "branchesPct": { "type": "number", "minimum": 0, "maximum": 100 },
         "functionsPct": { "type": "number", "minimum": 0, "maximum": 100 },
         "diffPct": { "type": "number", "minimum": 0, "maximum": 100 },
-        "format": { "type": "string", "maxLength": 80 }
+        "format": { "type": "string", "maxLength": 80 },
+        "uncoveredFiles": {
+          "type": "array",
+          "maxItems": 40,
+          "items": { "type": "string", "minLength": 1, "maxLength": 500 }
+        }
       }
     },
     "tests": {

@@ -1,3 +1,9 @@
-# release-policy example (planned)
+# Branch-protection policy example
 
-This directory documents a planned integration fixture, not a working adapter. See `docs/status.md` for implementation state.
+Copy `branch-protection.json` and keep it next to the repository you gate.
+
+```bash
+npx pramanasutra protect --input examples/release-policy/branch-protection.json
+```
+
+Exit `2` means a bypass path remains in the file. The command does not call the GitHub API. Export a ruleset JSON yourself if you want the file to mirror GitHub.

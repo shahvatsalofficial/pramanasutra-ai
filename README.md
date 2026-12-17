@@ -12,7 +12,7 @@ Stop shipping on "the tests passed." Get a release decision with proof. Offline.
 [![npm](https://img.shields.io/npm/v/pramanasutra.svg)](https://www.npmjs.com/package/pramanasutra)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-0B5D52)
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.9. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.10. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
 
 Trust checks, all local: `doctor --network` (no contacts), `verify-self` (not Sigstore), `npm view pramanasutra --json` for registry provenance. Policy: [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md) · [THREAT_MODEL.md](THREAT_MODEL.md). Logo files are in [docs/brand](docs/brand).
 
@@ -65,9 +65,21 @@ Longer paths: [user guide](https://shahvatsalofficial.github.io/pramanasutra-ai/
 
 The CLI makes no network call and has no telemetry. It does not run your tests. Signing is a local hash or a supplied Ed25519 key, not Sigstore. macOS CI is not scheduled. OpenSSF Gold is not earned. Scorecard measured 6.7 on 2026-12-16. Not 10. Details: [testing](https://shahvatsalofficial.github.io/pramanasutra-ai/11-testing-and-proof.html) and [CHANGELOG](CHANGELOG.md).
 
+## Reusable workflow
+
+```yaml
+jobs:
+  check:
+    uses: shahvatsalofficial/pramanasutra-ai/.github/workflows/reusable-pramanasutra.yml@v0.8.10
+    with:
+      mode: doctor
+```
+
+Also: `coverage-diff` for changed-line coverage, `protect` for a local branch-protection audit. Copy-paste files live in `examples/workflows/` and `examples/release-policy/`.
+
 ## FAQ
 
-The same 18 answers as `pramanasutra faq` and the docs.
+The same 21 answers as `pramanasutra faq` and the docs.
 
 | Question | Answer |
 |---|---|
@@ -89,6 +101,9 @@ The same 18 answers as `pramanasutra faq` and the docs.
 | Where is macOS? | macOS CI is not scheduled. A queued job is not a pass. |
 | Does it replace SonarQube or Snyk? | No. Use those tools for their job. This gate reads the evidence you supply. |
 | How accurate are the rules? | Fixture checks are a regression lock. They are not a field-accuracy number. |
+| How do I call the reusable workflow? | Copy examples/workflows/reusable-caller.yml. One job calls the pinned reusable file. |
+| How do I gate changed-line coverage? | Run coverage-diff on lcov, Cobertura, or JaCoCo with a changed-line list. |
+| How do I audit branch protection offline? | Run protect on a local policy JSON. It lists bypass paths and exits 2 when unenforced. |
 
 ## Reports
 

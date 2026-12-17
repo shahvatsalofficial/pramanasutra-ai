@@ -7,3 +7,6 @@ Describe the implementation and why it is needed.
 - [ ] Documentation and `docs/status.md` updated
 - [ ] No secrets, customer data or misleading capabilities added
 - [ ] Platform compatibility claims supported by actual tests
+
+## Required reviewers
+- @vatsalshah-ai

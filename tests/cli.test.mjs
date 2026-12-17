@@ -908,7 +908,7 @@ test('consumer action pins setup-node and allowlists commands', () => {
   assert.match(source, /run: \| # zizmor: ignore\[adhoc-packages\]/);
   assert.match(source, /doctor\|scan\|release-check\|ingest/);
   const example = fs.readFileSync(path.join(root, 'examples', 'workflows', 'pramanasutra.yml'), 'utf8');
-  assert.match(example, /shahvatsalofficial\/pramanasutra-ai\/\.github\/actions\/pramanasutra@v0\.8\.0/);
+  assert.match(example, /shahvatsalofficial\/pramanasutra-ai\/\.github\/actions\/pramanasutra@v0\.8\.10/);
   assert.match(example, /command: doctor/);
 });
 
@@ -1006,7 +1006,7 @@ test('playground matches the three gate outcomes', () => {
   assert.equal(playgroundDecision({ blocking: 0, evidence: 'failing' }).decision, failing.decision);
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8').split(/\r?\n/);
   assert.ok(readme.length <= 160, String(readme.length));
-  assert.ok(readme.some((line) => line.includes('Version 0.8.9')));
+  assert.ok(readme.some((line) => line.includes('Version 0.8.10')));
   const page = fs.readFileSync(path.join(root, 'docs', 'playground.html'), 'utf8');
   assert.match(page, /function playgroundDecision/);
   assert.equal(page.includes('<script src='), false);

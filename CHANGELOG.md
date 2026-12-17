@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.10 - 2026-12-17
+
+### Added
+- `coverage-diff` computes changed-line coverage from a local lcov, Cobertura or JaCoCo report plus a unified diff or a line-list JSON. Below `--threshold` exits 2 and lists files to fix. Optional `--out` writes evidence with `coverage.diffPct` and `coverage.uncoveredFiles`.
+- `protect` audits a local branch-protection policy or a ruleset-shaped JSON file. Bypass paths print in plain language. Unenforced gates exit 2. No GitHub API call.
+- `examples/workflows/reusable-caller.yml` and `examples/workflows/weekly-status.yml` for copy-paste. `examples/release-policy/branch-protection.json` matches the offline protect shape.
+- README reusable-workflow five-line example. FAQ entries for reusable workflow, coverage-diff, and protect. PR template lists `@vatsalshah-ai` as a required reviewer.
+
+### Changed
+- Example action pins move to `v0.8.10` / npm `0.8.10`.
+
 ## 0.8.9 - 2026-12-17
 
 ### Added

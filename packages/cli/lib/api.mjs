@@ -15,6 +15,8 @@ export { junit, codeQuality, annotations, stepSummary, sonar, commentBody } from
 export { passport, verifyPassport, diffPassports } from './passport.mjs';
 export { attestBytes, signEvidence, verifyAttestation } from './attest.mjs';
 export { ingestText } from './ingest.mjs';
+export { computeDiffCoverage, coverageDiffReport, parseCoverageHits, parseUnifiedDiffLines, parseChangedLinesJson } from './coverage-diff.mjs';
+export { auditProtection, parseProtectionPolicy, policyFromRuleset } from './protect.mjs';
 export { explain, classifyError } from './catalog.mjs';
 export { detectWorkspaces, gateWorkspaces } from './workspaces.mjs';
 export { recordRun, listRuns, compareRuns } from './history.mjs';

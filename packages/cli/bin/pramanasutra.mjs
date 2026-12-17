@@ -25,6 +25,8 @@ import { supportedIdes, listAgents, installSkills, uninstallSkills } from '../li
 import { assessIntel, briefDeltas, briefText, parseNpmLock, publishCheck, scanAgentTree, toCycloneDx, verifyIntelBundle } from '../lib/intel.mjs';
 import { completionScript } from '../lib/completions.mjs';
 import { approvalFresh, approvalOf, auditFramework, exportBundle, installOfflineGuard, networkContacts, verifySelf, waiverEntry, writeWaiverFile } from '../lib/trust.mjs';
+import { coverageDiffReport, gitUnifiedDiff, parseChangedLinesJson, parseUnifiedDiffLines } from '../lib/coverage-diff.mjs';
+import { auditProtection, parseProtectionPolicy, policyFromRuleset } from '../lib/protect.mjs';
 
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version; } catch { return 'unknown'; } })();
 const HELP = `PramanaSutra AI v${VERSION} — evidence-first QA & release review (by Vatsal Shah)
@@ -48,6 +50,8 @@ Usage:
   pramanasutra flaky --path <dir> [--json]
   pramanasutra openapi-diff --from <base.json> --to <head.json> [--out <diff.json>] [--json]
   pramanasutra ingest --input <report> --out <evidence.json> [--format auto|junit|trx|tap|jest|mocha|pytest|go|axe|lighthouse|stryker|playwright|cypress|k6|nunit|xunit|rspec|pit|cargo-mutants|go-mutesting|pa11y|dredd|lcov|cobertura|jacoco|sarif]
+  pramanasutra coverage-diff --input <lcov|cobertura|jacoco> (--diff <unified.diff|lines.json> | --path <repo> [--base <ref>]) [--threshold <0-100>] [--out <evidence.json>] [--format auto|lcov|cobertura|jacoco] [--json]
+  pramanasutra protect --input <policy-or-ruleset.json> [--json]
   pramanasutra attest --evidence <file> --out <attestation.json> [--hash sha256|sha384|sha512 | --key <ed25519-private.pem>]
   pramanasutra verify --evidence <file> [--attestation <file>] [--pubkey <ed25519-public.pem>] [--json]
   pramanasutra passport --path <dir> --out <passport.json> [--evidence <file>] [--policy <file>] [--key <ed25519-private.pem>] [--approver <name> [--approval-note <text>]] [--badge <file.svg>] [--html <file.html>]
@@ -73,6 +77,8 @@ Config: a pramanasutra.config.json at the scanned root is read automatically (pr
 Every error prints a PS-E code and a docs link. Run explain with that code.
 flaky ranks tests from local .pramanasutra/history offline. It does not run tests or call a hosted flake service.
 openapi-diff compares two local OpenAPI JSON files. A removed path or method exits 2. It is not a full specification diff and it makes no network call.
+coverage-diff computes changed-line coverage from a local lcov, Cobertura or JaCoCo report. It does not run tests. Below --threshold exits 2 and lists files to fix.
+protect reads a local branch-protection policy or ruleset file and fails when a bypass path remains. It does not call the GitHub API.
 ask and mcp read a local report. They do not call a model or a CVE feed. The question text is not copied into the answer.
 intel verify checks a local Ed25519 signature on a bundle file. It does not download OSV, KEV, EPSS or endoflife.date. It is not Sigstore.
 release-check --intel applies a local bundle. Without --intel the gate does not require a bundle. A missing, stale, tampered or partial bundle is REVIEW_REQUIRED, not a silent pass.
@@ -82,7 +88,7 @@ When --changed writes reports, impact.json is written beside them. A suggested t
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
 Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files, plus base...HEAD when --base or GITHUB_BASE_REF is set. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--reason','--since','--changed-since','--approver','--approval-note','--badge','--html','--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to','--bundle','--bundle-attestation','--inventory','--max-age','--owner','--expires','--ticket','--as','--framework','--commit','--approval']);
+const OPTION_VALUE = new Set(['--reason','--since','--changed-since','--approver','--approval-note','--badge','--html','--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to','--bundle','--bundle-attestation','--inventory','--max-age','--owner','--expires','--ticket','--as','--framework','--commit','--approval','--diff','--threshold']);
 const HASHES = new Set(['sha256', 'sha384', 'sha512']);
 function assign(flags, key, value) {
   if (typeof value !== 'string' || value.length === 0 || value.length > 4096 || /[\0\r\n]/.test(value)) {
@@ -91,10 +97,16 @@ function assign(flags, key, value) {
   if (key === 'hash' && !HASHES.has(value)) throw new Error('--hash must be sha256, sha384, or sha512');
   if (key === 'lang' && !/^[a-z]{2}(?:-[a-z0-9]{2,8})?$/.test(value)) throw new Error('--lang must be a language code such as en or en-us');
   if ((key === 'base' || key === 'since' || key === 'changed-since') && (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(value) || value.includes('..'))) throw new Error('--base must be a git ref such as main or origin/main');
+  if (key === 'threshold') {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error('--threshold must be a number from 0 to 100');
+    flags[key] = n;
+    return;
+  }
   flags[key] = value;
 }
 const OPTION_FLAG = new Set(['--hygiene','--history','--affected','--summary','--no-config','--list','--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel','--anonymize','--offline','--network']);
-const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','verify-self','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate','faq','waive','approve','audit','completions'];
+const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','verify-self','init','help','ingest','coverage-diff','protect','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate','faq','waive','approve','audit','completions'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
@@ -189,6 +201,51 @@ export function main(rawArgs=process.argv.slice(2)) {
       const doc = auditFramework(flags.framework);
       emit(flags.json ? doc : `${doc.framework} map ${doc.mapVersion}. ${doc.note}\n` + doc.controls.map((item) => `${item.state.toUpperCase()} ${item.id}: ${item.evidence}`).join('\n'), !!flags.json);
       return 0;
+    }
+    if(command==='coverage-diff') {
+      if (!flags.input) throw new Error('Use coverage-diff --input <lcov|cobertura|jacoco> with --diff <file> or --path <repo>');
+      const reportText = readRegular(flags.input, 20_000_000, '--input must be a regular file (not a symlink)', 'Coverage report is too large').toString('utf8');
+      let changed;
+      if (flags.diff) {
+        const diffText = readRegular(flags.diff, 20_000_000, '--diff must be a regular file (not a symlink)', 'Diff file is too large').toString('utf8');
+        changed = diffText.trimStart().startsWith('{') ? parseChangedLinesJson(diffText) : parseUnifiedDiffLines(diffText);
+      } else if (flags.path) {
+        changed = parseUnifiedDiffLines(gitUnifiedDiff(path.resolve(flags.path), flags.base || null));
+      } else throw new Error('Use coverage-diff with --diff <unified.diff|lines.json> or --path <repo> [--base <ref>]');
+      const threshold = flags.threshold === undefined ? null : flags.threshold;
+      const result = coverageDiffReport({ reportText, format: flags.format || 'auto', changed, threshold });
+      if (flags.out) {
+        const evidence = {
+          schemaVersion: '1.1.0',
+          source: 'local-executed',
+          command: 'coverage-diff',
+          executedAt: new Date().toISOString(),
+          exitCode: result.below ? 1 : 0,
+          passed: result.covered,
+          failed: Math.max(0, result.total - result.covered),
+          skipped: 0,
+          environment: null,
+          commit: null,
+          coverage: {
+            diffPct: result.diffPct,
+            format: result.format,
+            ...(result.uncoveredFiles.length ? { uncoveredFiles: result.uncoveredFiles } : {})
+          }
+        };
+        fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+        fs.writeFileSync(path.resolve(flags.out), `${JSON.stringify(evidence, null, 2)}\n`);
+      }
+      emit(flags.json ? result : result.message, !!flags.json);
+      return result.below ? 2 : 0;
+    }
+    if(command==='protect') {
+      if (!flags.input) throw new Error('Use protect --input <policy-or-ruleset.json>');
+      const raw = JSON.parse(readRegular(flags.input, 1_000_000, '--input must be a regular file (not a symlink)', 'Protection policy is too large').toString('utf8'));
+      const looksRuleset = !!(raw.required_status_checks || raw.required_pull_request_reviews || raw.bypass_actors || raw.allow_force_pushes || raw.enforce_admins);
+      const policy = looksRuleset ? policyFromRuleset(raw) : parseProtectionPolicy(raw);
+      const doc = auditProtection(policy);
+      emit(flags.json ? doc : `${doc.decision}. ${doc.summary}${doc.bypass.length ? `\nBypass paths:\n- ${doc.bypass.join('\n- ')}` : ''}\n${doc.note}`, !!flags.json);
+      return doc.enforced ? 0 : 2;
     }
     if(command==='doctor') {
       const probe = runDoctor({ cwd: flags.path ? path.resolve(flags.path) : process.cwd(), policyFile: flags.policy || null, evidenceFile: flags.evidence || null });
