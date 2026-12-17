@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { scanProject, evaluateGate, rankFlakyTests } from '../lib/scanner.mjs';
 import { loadPolicy } from '../lib/policy.mjs';
 import { loadEvidence, readRegular } from '../lib/evidence.mjs';
@@ -22,6 +23,7 @@ import { anonymizeReport, markdown, sarif, writeReports } from '../lib/report.mj
 import { writeImpactJson } from '../lib/impact.mjs';
 import { supportedIdes, listAgents, installSkills, uninstallSkills } from '../lib/installer.mjs';
 import { assessIntel, briefDeltas, briefText, parseNpmLock, publishCheck, scanAgentTree, toCycloneDx, verifyIntelBundle } from '../lib/intel.mjs';
+import { approvalFresh, approvalOf, auditFramework, exportBundle, installOfflineGuard, networkContacts, verifySelf, waiverEntry, writeWaiverFile } from '../lib/trust.mjs';
 
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version; } catch { return 'unknown'; } })();
 const HELP = `PramanaSutra AI v${VERSION} — evidence-first QA & release review (by Vatsal Shah)
@@ -78,7 +80,7 @@ When --changed writes reports, impact.json is written beside them. A suggested t
 scan and release-check use the same exit codes. Exit 0 is only READY_FOR_HUMAN_APPROVAL. A scan with no evidence file is REVIEW_REQUIRED.
 Default directory: ./pramanasutra-reports. Change it with --out. --json without --out prints JSON and does not write a folder. --changed lists git diff names, including untracked files, plus base...HEAD when --base or GITHUB_BASE_REF is set. It does not choose tests.
 Static audit NEVER executes project tests. No additional AI key required.`;
-const OPTION_VALUE = new Set(['--reason','--since','--changed-since','--approver','--approval-note','--badge','--html','--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to','--bundle','--bundle-attestation','--inventory','--max-age']);
+const OPTION_VALUE = new Set(['--reason','--since','--changed-since','--approver','--approval-note','--badge','--html','--path','--out','--ide','--target','--evidence','--policy','--format','--fail-on','--input','--attestation','--report','--question','--hash','--lang','--base','--key','--pubkey','--from','--to','--bundle','--bundle-attestation','--inventory','--max-age','--owner','--expires','--ticket','--as','--framework','--commit','--approval']);
 const HASHES = new Set(['sha256', 'sha384', 'sha512']);
 function assign(flags, key, value) {
   if (typeof value !== 'string' || value.length === 0 || value.length > 4096 || /[\0\r\n]/.test(value)) {
@@ -89,8 +91,8 @@ function assign(flags, key, value) {
   if ((key === 'base' || key === 'since' || key === 'changed-since') && (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(value) || value.includes('..'))) throw new Error('--base must be a git ref such as main or origin/main');
   flags[key] = value;
 }
-const OPTION_FLAG = new Set(['--hygiene','--history','--affected','--summary','--no-config','--list','--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel','--anonymize']);
-const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate','faq'];
+const OPTION_FLAG = new Set(['--hygiene','--history','--affected','--summary','--no-config','--list','--force','--json','--no-report','--changed','--quiet','--dry-run','--uninstall','--intel','--anonymize','--offline','--network']);
+const COMMANDS = ['version','doctor','agents','scan','release-check','flaky','openapi-diff','verify','verify-self','init','help','ingest','attest','passport','export','ask','mcp','intel','brief','publish-check','agent-scan','sbom','explain','compare','history','baseline','config','workspaces','release-notes','migrate','faq','waive','approve','audit'];
 function parse(raw) {
   const flags={}; const words=[];
   for(let i=0;i<raw.length;i++) {
@@ -126,6 +128,7 @@ export function main(rawArgs=process.argv.slice(2)) {
   try {
     const { flags, words }=parse(rawArgs);
     const command=words[0] || 'help';
+    if (flags.offline || process.env.PRAMANASUTRA_OFFLINE === '1') installOfflineGuard();
     if (flags.hash && command !== 'attest') throw new Error('--hash applies to attest only');
     if (flags.key && command !== 'attest' && !(command === 'passport' && !words[1])) throw new Error('--key applies to attest and passport only');
     if (flags.key && flags.hash) throw new Error('--key and --hash cannot be combined');
@@ -144,13 +147,52 @@ export function main(rawArgs=process.argv.slice(2)) {
       else for (const item of items) console.log(`${item.q}\n${item.a}\n`);
       return 0;
     }
+    if(command==='verify-self') {
+      const here = flags.path ? path.resolve(flags.path) : fileURLToPath(new URL('../../..', import.meta.url));
+      const doc = verifySelf(here);
+      emit(flags.json ? doc : `${doc.name}@${doc.version}. Public key file: ${doc.publicKeyPresent ? 'present' : 'absent'}. Sigstore: no. Contacts: none. ${doc.note}`, !!flags.json);
+      return doc.publicKeyPresent ? 0 : 3;
+    }
+    if(command==='waive') {
+      if (!words[1] || !flags.path || !flags.owner || !flags.expires || !flags.reason || !flags.out) throw new Error('Use waive <RULE_ID> --path <glob> --owner <name> --expires YYYY-MM-DD --reason <text> --out <config.json> [--ticket <id>]');
+      const entry = waiverEntry({ rule: words[1], glob: flags.path, reason: flags.reason, owner: flags.owner, expires: flags.expires, ticket: flags.ticket });
+      const count = writeWaiverFile(path.resolve(flags.out), entry);
+      console.log(`Wrote waiver ${entry.rule} to ${flags.out}. ${count} waiver(s) in the file. It stays listed in the report until it expires.`);
+      return 0;
+    }
+    if(command==='approve') {
+      if (!flags.report) throw new Error('Use approve --report <file> --approver <name> --out <approval.json>, or approve check --report <file> --approval <file>');
+      if (words[1] !== 'check' && !flags.approver) throw new Error('Use approve --report <file> --approver <name> --out <approval.json>');
+      const reportBytes = readRegular(flags.report, 5_000_000, '--report must be a regular file (not a symlink)', 'Report is too large');
+      if (words[1] === 'check') {
+        if (!flags.approval) throw new Error('Use approve check --report <file> --approval <file>');
+        const record = JSON.parse(readRegular(flags.approval, 100_000, '--approval must be a regular file (not a symlink)').toString('utf8'));
+        const fresh = approvalFresh(record, reportBytes);
+        emit(flags.json ? { fresh, reportSha256: record.reportSha256 } : (fresh ? 'Approval matches this report.' : 'Stale. The report bytes changed after the approval.'), !!flags.json);
+        return fresh ? 0 : 2;
+      }
+      if (!flags.out) throw new Error('Use approve --report <file> --as <name> --out <approval.json>');
+      const record = approvalOf(reportBytes, flags.approver, flags.commit || '');
+      fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
+      fs.writeFileSync(path.resolve(flags.out), `${JSON.stringify(record, null, 2)}\n`);
+      console.log(`Wrote ${flags.out}. Bound to ${record.reportSha256.slice(0, 16)}. Not Sigstore.`);
+      return 0;
+    }
+    if(command==='audit') {
+      if (!flags.framework) throw new Error('Use audit --framework soc2|iso27001|nist-ssdf|slsa|asvs|cra');
+      const doc = auditFramework(flags.framework);
+      emit(flags.json ? doc : `${doc.framework} map ${doc.mapVersion}. ${doc.note}\n` + doc.controls.map((item) => `${item.state.toUpperCase()} ${item.id}: ${item.evidence}`).join('\n'), !!flags.json);
+      return 0;
+    }
     if(command==='doctor') {
       const probe = runDoctor({ cwd: flags.path ? path.resolve(flags.path) : process.cwd(), policyFile: flags.policy || null, evidenceFile: flags.evidence || null });
-      const obj={product:'PramanaSutra AI',version:VERSION,node:process.version,platform:process.platform,ok:probe.ok,offline:true,aiInference:false,root:process.cwd(),checks:probe.checks};
+      const contacts = flags.network ? networkContacts() : null;
+      const obj={product:'PramanaSutra AI',version:VERSION,node:process.version,platform:process.platform,ok:probe.ok,offline:true,aiInference:false,root:process.cwd(),checks:probe.checks, ...(contacts ? { network: contacts } : {})};
       if (flags.json) emit(obj, true);
       else {
         console.log(`PramanaSutra doctor: v${VERSION}, Node ${process.version}, ${process.platform}. ${obj.ok?'Ready for offline static QA.':'Not ready. See the failing checks.'} No additional AI key needed.`);
         for (const item of probe.checks) console.log(`  ${item.status.toUpperCase().padEnd(4)} ${item.id}: ${item.message}${item.hint ? ` (${item.hint})` : ''}`);
+        if (contacts) console.log(`Network: ${contacts.contacts.length} contact(s). ${contacts.note}`);
       }
       return obj.ok?0:1;
     }
@@ -325,6 +367,14 @@ export function main(rawArgs=process.argv.slice(2)) {
         if (response) lines.push(JSON.stringify(response));
       }
       if (lines.length) console.log(lines.join('\n'));
+      return 0;
+    }
+    if(command==='intel' && words[1]==='export') {
+      if(!flags.bundle || !flags.out) throw new Error('Use intel export --bundle <file> --out <dir>');
+      const bytes = readRegular(flags.bundle, 5_000_000, '--bundle must be a regular file (not a symlink)', 'Bundle is too large');
+      const doc = JSON.parse(bytes.toString('utf8'));
+      const handoff = exportBundle(bytes, doc.generatedAt, path.resolve(flags.out));
+      emit(flags.json ? handoff : `Copied the bundle to ${flags.out}. Age ${handoff.ageDays} days. No download.`, !!flags.json);
       return 0;
     }
     if(command==='intel' && words[1]==='verify') {
