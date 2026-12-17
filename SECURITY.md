@@ -7,7 +7,16 @@ Report a vulnerability through GitHub private vulnerability reporting. Do not op
 
 The CLI is a local, read-only scanner with no runtime dependencies and no network calls in the scan path. It has not had an independent security review. It does not execute the target project's tests. Reports are decision support, not a security assessment.
 
+## Supported versions
+
+| Version | Fixes |
+|---|---|
+| 0.8.x | Security fixes go out on this line. |
+| 0.7.x and older | No backports. Upgrade. |
+
 ## How a report is handled
+
+The maintainer aims to reply on the private advisory within 7 days. A fix, if one is needed, ships in a later 0.8.x release. There is no separate disclosure clock until a report arrives.
 
 1. The maintainer reads the private advisory and replies there. A report with no exploit, token, or customer data can also be a GitHub issue.
 2. If the report is confirmed, the fix goes out in a later release and the changelog names it. No CVE has been assigned, so there is no credit line yet. A reporter who asks to stay unnamed is not named.

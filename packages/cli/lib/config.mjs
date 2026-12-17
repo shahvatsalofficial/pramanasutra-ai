@@ -21,7 +21,7 @@ const MAX_PATH_RULES = 100;
 const MAX_BASELINE = 5000;
 const MAX_WAIVER_DAYS = 366;
 const TOP_KEYS = new Set(['schemaVersion', 'preset', 'policy', 'paths', 'waivers', 'baseline', 'hygiene', 'historyKeep']);
-const WAIVER_KEYS = new Set(['rule', 'path', 'reason', 'owner', 'expires']);
+const WAIVER_KEYS = new Set(['rule', 'path', 'reason', 'owner', 'expires', 'ticket']);
 const PATH_KEYS = new Set(['path', 'blockOnSkippedTests', 'blockOnFocusedTests']);
 
 /** Presets are plain policy objects. They only use keys that loadPolicy accepts. */
@@ -106,9 +106,12 @@ export function validateConfig(data, now = new Date()) {
       const waiverPath = safeGlob(item.path, `waivers[${index}].path`);
       if (typeof item.reason !== 'string' || item.reason.trim().length < 10 || item.reason.length > 500 || /[\0\r\n]/.test(item.reason)) throw new Error(`Invalid config: waivers[${index}].reason must be one line of 10 to 500 characters`);
       if (typeof item.owner !== 'string' || !item.owner.trim() || item.owner.length > 100 || /[\0\r\n]/.test(item.owner)) throw new Error(`Invalid config: waivers[${index}].owner must be one line of at most 100 characters`);
+      if (item.ticket !== undefined && (typeof item.ticket !== 'string' || item.ticket.trim().length < 3 || item.ticket.length > 200 || /[\0\r\n]/.test(item.ticket))) throw new Error(`Invalid config: waivers[${index}].ticket must be one line of 3 to 200 characters`);
       const expiresAt = parseDay(item.expires, `waivers[${index}].expires`);
       if (expiresAt > horizon) throw new Error(`Invalid config: waivers[${index}].expires is more than ${MAX_WAIVER_DAYS} days away. Renew a waiver instead of writing a permanent one`);
-      waivers.push({ rule: item.rule, path: waiverPath, reason: item.reason.trim(), owner: item.owner.trim(), expires: item.expires });
+      const row = { rule: item.rule, path: waiverPath, reason: item.reason.trim(), owner: item.owner.trim(), expires: item.expires };
+      if (typeof item.ticket === 'string') row.ticket = item.ticket.trim();
+      waivers.push(row);
     }
   }
   return { schemaVersion: '1.0.0', preset, policy, paths, waivers, baseline, hygiene: data.hygiene === true || (data.hygiene === undefined && policy.blockOnHygiene === true), historyKeep: data.historyKeep || 50 };

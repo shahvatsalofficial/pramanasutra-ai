@@ -84,6 +84,16 @@ GitHub Pages serves a copy of the HTML. That is a public site of this public rep
 - Skill files are instructions to a model. Review them like code before you install them into a repository with secrets in context.
 - Dependencies: there are none at runtime. The GitHub Actions workflows pin `actions/checkout` and `actions/setup-node` to commit SHAs. CodeQL actions are still on the v4 major tag; Dependabot is configured.
 
+## Run it with no internet
+
+About a minute, on a machine that already has Node:
+
+1. `node packages/cli/bin/pramanasutra.mjs doctor --network` prints the contact list. The list is empty.
+2. `node packages/cli/bin/pramanasutra.mjs verify-self` reads the local package and the public key file. It does not open a socket. It is not Sigstore.
+3. `intel export --bundle <file you already have> --out <folder>` copies that bundle for removable media. It does not download.
+
+`--offline` or `PRAMANASUTRA_OFFLINE=1` makes a later socket throw. The longer note is `PRIVACY.md`. The adversary note is `THREAT_MODEL.md`.
+
 ## Reporting a vulnerability
 
 Use GitHub private vulnerability reporting on [the repository](https://github.com/shahvatsalofficial/pramanasutra-ai). Do not open a public issue with an exploit, a token, or customer data. The policy file is `SECURITY.md`.

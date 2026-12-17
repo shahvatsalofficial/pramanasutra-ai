@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.8 - 2026-12-17
+
+### Added
+- `doctor --network` prints an empty contact list. `--offline` and `PRAMANASUTRA_OFFLINE=1` make a later socket throw.
+- `verify-self` reads the local package and the public key file. It is not Sigstore.
+- `approve` binds a name to the report SHA-256. `approve check` exits 2 when the report bytes change.
+- `audit --framework` prints a dated control map and says it does not certify.
+- `waive` appends a dated waiver, including an optional ticket, to a config file.
+- `intel export` copies a bundle you already have and writes the age. It does not download.
+- `PRIVACY.md` and `THREAT_MODEL.md`. `SECURITY.md` now has a supported-version table and a 7-day reply target.
+
 ## 0.8.7 - 2026-12-17
 
 ### Changed
