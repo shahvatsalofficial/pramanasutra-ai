@@ -146,3 +146,98 @@ document.addEventListener('keydown', (event) => {
     q?.focus();
   }
 });
+
+// Docs-site analytics: load only after consent. CLI stays offline.
+const CONSENT_KEY = 'ps-consent-v1';
+const GTM_ID = 'GTM-P2LD5WSK';
+const GA_ID = 'G-CM12Z0ES8R';
+let analyticsLoaded = false;
+
+function ensureDataLayer() {
+  window.dataLayer = window.dataLayer || [];
+  if (typeof window.gtag !== 'function') {
+    window.gtag = function gtag() { window.dataLayer.push(arguments); };
+  }
+}
+
+function loadAnalytics() {
+  if (analyticsLoaded) return;
+  analyticsLoaded = true;
+  ensureDataLayer();
+  window.gtag('js', new Date());
+  window.gtag('consent', 'update', {
+    analytics_storage: 'granted',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied'
+  });
+  const ga = document.createElement('script');
+  ga.async = true;
+  ga.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
+  document.head.appendChild(ga);
+  window.gtag('config', GA_ID, { anonymize_ip: true, send_page_view: true });
+  (function (w, d, s, l, i) {
+    w[l] = w[l] || [];
+    w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+    const f = d.getElementsByTagName(s)[0];
+    const j = d.createElement(s);
+    const dl = l !== 'dataLayer' ? '&l=' + l : '';
+    j.async = true;
+    j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+    f.parentNode.insertBefore(j, f);
+  })(window, document, 'script', 'dataLayer', GTM_ID);
+}
+
+function hideConsentBanner() {
+  document.getElementById('ps-consent')?.remove();
+}
+
+function showConsentBanner() {
+  if (document.getElementById('ps-consent')) return;
+  const bar = document.createElement('div');
+  bar.id = 'ps-consent';
+  bar.className = 'consent';
+  bar.setAttribute('role', 'dialog');
+  bar.setAttribute('aria-modal', 'false');
+  bar.setAttribute('aria-labelledby', 'ps-consent-title');
+  bar.innerHTML = '<div class="consent-in">'
+    + '<div class="consent-copy"><p id="ps-consent-title"><strong>Cookies on this docs site</strong></p>'
+    + '<p>After you accept, this GitHub Pages site loads Google Tag Manager (<code>' + GTM_ID + '</code>) and Google Analytics 4 (<code>' + GA_ID + '</code>) so we can see which pages help. The CLI stays offline and does not use these tags. <a href="09-security-and-privacy.html#docs-site-analytics">Details</a>.</p></div>'
+    + '<div class="consent-actions">'
+    + '<button type="button" class="btn" data-consent="deny">Reject</button>'
+    + '<button type="button" class="btn primary" data-consent="accept">Accept</button>'
+    + '</div></div>';
+  document.body.appendChild(bar);
+  bar.querySelector('[data-consent="accept"]')?.addEventListener('click', () => {
+    store.set(CONSENT_KEY, 'accepted');
+    hideConsentBanner();
+    loadAnalytics();
+  });
+  bar.querySelector('[data-consent="deny"]')?.addEventListener('click', () => {
+    store.set(CONSENT_KEY, 'denied');
+    hideConsentBanner();
+    if (analyticsLoaded) location.reload();
+  });
+}
+
+function applyStoredConsent() {
+  const value = store.get(CONSENT_KEY);
+  if (value === 'accepted') {
+    loadAnalytics();
+    return;
+  }
+  if (value === 'denied') return;
+  showConsentBanner();
+}
+
+function openCookieSettings(event) {
+  event?.preventDefault?.();
+  store.set(CONSENT_KEY, '');
+  try { localStorage.removeItem(CONSENT_KEY); } catch { /* private mode */ }
+  showConsentBanner();
+}
+
+applyStoredConsent();
+document.querySelectorAll('[data-cookie-settings]').forEach((el) => {
+  el.addEventListener('click', openCookieSettings);
+});

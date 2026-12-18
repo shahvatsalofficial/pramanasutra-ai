@@ -185,6 +185,58 @@ hr{border:0;border-top:1px solid var(--line);margin:2.2rem 0}
 .topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
 .warn .chip{color:#6b3f06}
 [data-theme=dark] .warn .chip{color:var(--warn)}
+
+/* 0.8.11 craft: mobile-first rhythm, FAQ motion, consent sheet. Brand teal stays. */
+body{overflow-x:clip}
+.icon-btn,.btn,.copy-inline,.qa summary,.toc-m summary{min-height:44px}
+.hero h1{font-size:clamp(1.85rem,8vw,3.7rem)}
+.install{max-width:100%}
+.install code{overflow-wrap:anywhere}
+.qa{margin:0;border-radius:0}
+.qa+.qa{border-top:0}
+.narrow .qa:first-of-type{border-radius:14px 14px 0 0}
+.narrow .qa:last-of-type{border-radius:0 0 14px 14px}
+.qa summary{align-items:center;padding:0.85rem 1rem}
+.qa summary::after{content:"";width:0.45rem;height:0.45rem;margin-top:-0.2rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);flex:none;color:var(--brand)}
+.qa[open] summary::after{transform:rotate(225deg);margin-top:0.15rem}
+.qa summary:focus-visible{outline-offset:-3px}
+@supports (interpolate-size:allow-keywords){
+  .qa{interpolate-size:allow-keywords}
+  .qa::details-content{height:0;overflow:clip;opacity:0;transition:height .28s ease,opacity .2s ease}
+  .qa[open]::details-content{height:auto;opacity:1}
+}
+.consent{position:fixed;left:0;right:0;bottom:0;z-index:300;padding:0.75rem 0.75rem max(0.75rem,env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line2);box-shadow:0 -8px 24px rgba(14,26,29,.12)}
+.consent-in{width:min(100%,52rem);margin-inline:auto;display:flex;gap:0.85rem;align-items:flex-end;flex-wrap:wrap}
+.consent-copy{flex:1 1 16rem;min-width:0}
+.consent-copy p{margin:0.15rem 0;color:var(--muted);font-size:0.92rem;line-height:1.45}
+.consent-copy strong{color:var(--fg)}
+.consent-copy code{font:600 .78rem var(--mono)}
+.consent-actions{display:flex;gap:0.5rem;flex:none}
+.consent-actions .btn{min-height:44px;padding:0.45rem 1rem;border-radius:var(--r-sm);border:1px solid var(--line2);background:var(--surface);color:var(--fg);font:600 .9rem var(--font);cursor:pointer}
+.consent-actions .btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-fg)}
+body:has(#ps-consent){padding-bottom:8.5rem}
+.topbar{padding-top:env(safe-area-inset-top)}
+@media (hover:none){
+  .feat:hover,.scard:hover{transform:none}
+}
+@media (max-width:480px){
+  .wrap{width:min(100% - 1.5rem,72rem)}
+  .foot-in{grid-template-columns:1fr;gap:1.25rem}
+  .consent-in{flex-direction:column;align-items:stretch}
+  .consent-actions{width:100%}
+  .consent-actions .btn{flex:1 1 0;justify-content:center}
+  .hero{padding-top:1.5rem}
+  .lead{font-size:1rem}
+  .statband ul{padding:1rem 0;gap:0.75rem}
+  .statband b{font-size:1.35rem}
+  .statband span{font-size:0.75rem;line-height:1.3}
+  .sec{padding:2.25rem 0}
+  .cta-band .install{max-width:100%}
+}
+@media (prefers-reduced-motion:no-preference){
+  .qa summary::after,.sidebar,.btn,.feat,.scard{transition:transform .2s ease,border-color .2s ease,background .2s ease}
+}
+@media print{.consent{display:none!important}}
 </style>
 </head>
 <body>
@@ -192,7 +244,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2.2rem 0}
 <main id="content" class="wrap">
 <p><a href="index.html">PramanaSutra AI</a></p>
 <h1>Playground</h1>
-<p>This page applies a three-outcome table. It does not scan a repository and it does not call the network. The same function is tested against the CLI gate for these three cases.</p>
+<p>This page applies a three-outcome table. It does not scan a repository. The decision table itself stays local. Docs analytics load only after you accept cookies on this site.</p>
 <form id="gate">
 <label>Blocking findings <input id="blocking" type="number" min="0" value="0"></label>
 <label>Evidence
@@ -205,6 +257,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2.2rem 0}
 <button type="submit">Decide</button>
 </form>
 <p id="out" role="status"></p>
+<p><a href="#" data-cookie-settings>Cookie settings</a></p>
 </main>
 <script>
 
@@ -220,6 +273,250 @@ document.getElementById('gate').addEventListener('submit', (event) => {
   event.preventDefault();
   const result = playgroundDecision({ blocking: document.getElementById('blocking').value, evidence: document.getElementById('evidence').value });
   document.getElementById('out').textContent = result.decision + ' (exit ' + result.exitCode + '). ' + result.reason;
+});
+</script>
+<script>const root = document.documentElement;
+const KEY = 'ps-theme-v2';
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
+};
+// Light is the default. Dark only when the visitor chose it with the toggle.
+function applyTheme(theme) {
+  root.setAttribute('data-theme', theme);
+  document.querySelectorAll('.theme-btn').forEach((b) => {
+    b.setAttribute('aria-pressed', String(theme === 'dark'));
+    b.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  });
+  const color = theme === 'light' ? '#0B5D52' : '#0A1614';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', color);
+}
+const saved = store.get(KEY);
+applyTheme(saved === 'dark' || saved === 'mix' || saved === 'light' ? saved : (root.getAttribute('data-theme') || 'light'));
+document.querySelectorAll('.theme-btn').forEach((b) => b.addEventListener('click', () => {
+  const order = ['light', 'dark', 'mix'];
+  const next = order[(order.indexOf(root.getAttribute('data-theme')) + 1) % order.length];
+  applyTheme(next);
+  store.set(KEY, next);
+}));
+
+// Mobile drawer
+const menu = document.querySelector('.menu-btn');
+const sidebar = document.getElementById('sidebar');
+const scrim = document.querySelector('.scrim');
+function setDrawer(open) {
+  if (!sidebar) return;
+  sidebar.classList.toggle('open', open);
+  if (scrim) { scrim.hidden = !open; requestAnimationFrame(() => scrim.classList.toggle('on', open)); }
+  menu?.setAttribute('aria-expanded', String(open));
+  menu?.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+  document.body.style.overflow = open ? 'hidden' : '';
+}
+menu?.addEventListener('click', () => setDrawer(!sidebar?.classList.contains('open')));
+scrim?.addEventListener('click', () => setDrawer(false));
+sidebar?.addEventListener('click', (e) => { if (e.target.closest('a')) setDrawer(false); });
+matchMedia('(min-width: 861px)').addEventListener?.('change', (e) => { if (e.matches) setDrawer(false); });
+
+// Copy buttons for code blocks and the install command
+document.querySelectorAll('.copy').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const code = btn.parentElement?.querySelector('code')?.textContent ?? '';
+    try { await navigator.clipboard.writeText(code); btn.textContent = 'Copied'; }
+    catch { btn.textContent = 'Select the code'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  });
+});
+document.querySelectorAll('.copy-inline').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const label = btn.querySelector('span');
+    const code = btn.parentElement?.querySelector('code')?.textContent ?? '';
+    try { await navigator.clipboard.writeText(code); if (label) label.textContent = 'Copied'; }
+    catch { if (label) label.textContent = 'Select it'; }
+    setTimeout(() => { if (label) label.textContent = 'Copy'; }, 1600);
+  });
+});
+
+// Highlight the current section in the table of contents
+const links = [...document.querySelectorAll('.toc a')];
+if (links.length && 'IntersectionObserver' in window) {
+  const map = new Map(links.map((a) => [a.getAttribute('href')?.slice(1), a]));
+  const io = new IntersectionObserver((entries) => {
+    const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (!visible) return;
+    links.forEach((l) => l.classList.remove('on'));
+    map.get(visible.target.id)?.classList.add('on');
+  }, { rootMargin: '-80px 0px -65% 0px', threshold: [0.1, 0.5] });
+  map.forEach((_a, id) => { const el = id ? document.getElementById(id) : null; if (el) io.observe(el); });
+}
+
+// Search
+let index = [];
+let loading;
+function loadIndex() {
+  loading ??= fetch('search-index.json').then((r) => r.json()).then((d) => { index = Array.isArray(d) ? d : []; }).catch(() => {});
+  return loading;
+}
+const q = document.getElementById('q');
+const results = document.getElementById('results');
+let active = -1;
+function hideResults() { if (!results) return; results.hidden = true; results.replaceChildren(); active = -1; q?.setAttribute('aria-expanded', 'false'); }
+function showResults(items) {
+  if (!results) return;
+  results.replaceChildren();
+  active = -1;
+  if (!items.length) {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = 'No page matches that.';
+    span.style.cssText = 'display:block;padding:.6rem .75rem;color:var(--muted);font-size:.92rem';
+    li.append(span);
+    results.append(li);
+    results.hidden = false;
+    return;
+  }
+  for (const item of items) {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = item.u;
+    a.setAttribute('role', 'option');
+    a.textContent = item.t;
+    li.append(a);
+    results.append(li);
+  }
+  results.hidden = false;
+  q?.setAttribute('aria-expanded', 'true');
+}
+q?.addEventListener('focus', () => { loadIndex(); });
+q?.addEventListener('input', async () => {
+  await loadIndex();
+  const term = q.value.trim().toLowerCase();
+  if (term.length < 2) { hideResults(); return; }
+  const words = term.split(/\s+/);
+  const scored = index.map((item) => {
+    const title = item.t.toLowerCase();
+    const body = item.x.toLowerCase();
+    if (!words.every((w) => title.includes(w) || body.includes(w))) return null;
+    return { item, score: words.reduce((n, w) => n + (title.includes(w) ? 5 : 0) + (body.includes(w) ? 1 : 0), 0) };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 8).map((s) => s.item);
+  showResults(scored);
+});
+q?.addEventListener('keydown', (event) => {
+  const opts = [...(results?.querySelectorAll('a') ?? [])];
+  if (event.key === 'Escape') { hideResults(); return; }
+  if (!opts.length) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    active = event.key === 'ArrowDown' ? Math.min(active + 1, opts.length - 1) : Math.max(active - 1, 0);
+    opts.forEach((a, i) => a.setAttribute('aria-selected', String(i === active)));
+    opts[active]?.scrollIntoView({ block: 'nearest' });
+  }
+  if (event.key === 'Enter') { event.preventDefault(); (opts[active >= 0 ? active : 0]).click(); }
+});
+document.addEventListener('click', (event) => { if (!event.target.closest('.search')) hideResults(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register(new URL('sw.js', location.href)).catch(() => {});
+}
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setDrawer(false);
+  if (event.key === '/' && document.activeElement !== q && !event.metaKey && !event.ctrlKey && !event.altKey && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? '')) {
+    event.preventDefault();
+    q?.focus();
+  }
+});
+
+// Docs-site analytics: load only after consent. CLI stays offline.
+const CONSENT_KEY = 'ps-consent-v1';
+const GTM_ID = 'GTM-P2LD5WSK';
+const GA_ID = 'G-CM12Z0ES8R';
+let analyticsLoaded = false;
+
+function ensureDataLayer() {
+  window.dataLayer = window.dataLayer || [];
+  if (typeof window.gtag !== 'function') {
+    window.gtag = function gtag() { window.dataLayer.push(arguments); };
+  }
+}
+
+function loadAnalytics() {
+  if (analyticsLoaded) return;
+  analyticsLoaded = true;
+  ensureDataLayer();
+  window.gtag('js', new Date());
+  window.gtag('consent', 'update', {
+    analytics_storage: 'granted',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied'
+  });
+  const ga = document.createElement('script');
+  ga.async = true;
+  ga.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
+  document.head.appendChild(ga);
+  window.gtag('config', GA_ID, { anonymize_ip: true, send_page_view: true });
+  (function (w, d, s, l, i) {
+    w[l] = w[l] || [];
+    w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+    const f = d.getElementsByTagName(s)[0];
+    const j = d.createElement(s);
+    const dl = l !== 'dataLayer' ? '&l=' + l : '';
+    j.async = true;
+    j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+    f.parentNode.insertBefore(j, f);
+  })(window, document, 'script', 'dataLayer', GTM_ID);
+}
+
+function hideConsentBanner() {
+  document.getElementById('ps-consent')?.remove();
+}
+
+function showConsentBanner() {
+  if (document.getElementById('ps-consent')) return;
+  const bar = document.createElement('div');
+  bar.id = 'ps-consent';
+  bar.className = 'consent';
+  bar.setAttribute('role', 'dialog');
+  bar.setAttribute('aria-modal', 'false');
+  bar.setAttribute('aria-labelledby', 'ps-consent-title');
+  bar.innerHTML = '<div class="consent-in">'
+    + '<div class="consent-copy"><p id="ps-consent-title"><strong>Cookies on this docs site</strong></p>'
+    + '<p>After you accept, this GitHub Pages site loads Google Tag Manager (<code>' + GTM_ID + '</code>) and Google Analytics 4 (<code>' + GA_ID + '</code>) so we can see which pages help. The CLI stays offline and does not use these tags. <a href="09-security-and-privacy.html#docs-site-analytics">Details</a>.</p></div>'
+    + '<div class="consent-actions">'
+    + '<button type="button" class="btn" data-consent="deny">Reject</button>'
+    + '<button type="button" class="btn primary" data-consent="accept">Accept</button>'
+    + '</div></div>';
+  document.body.appendChild(bar);
+  bar.querySelector('[data-consent="accept"]')?.addEventListener('click', () => {
+    store.set(CONSENT_KEY, 'accepted');
+    hideConsentBanner();
+    loadAnalytics();
+  });
+  bar.querySelector('[data-consent="deny"]')?.addEventListener('click', () => {
+    store.set(CONSENT_KEY, 'denied');
+    hideConsentBanner();
+    if (analyticsLoaded) location.reload();
+  });
+}
+
+function applyStoredConsent() {
+  const value = store.get(CONSENT_KEY);
+  if (value === 'accepted') {
+    loadAnalytics();
+    return;
+  }
+  if (value === 'denied') return;
+  showConsentBanner();
+}
+
+function openCookieSettings(event) {
+  event?.preventDefault?.();
+  store.set(CONSENT_KEY, '');
+  try { localStorage.removeItem(CONSENT_KEY); } catch { /* private mode */ }
+  showConsentBanner();
+}
+
+applyStoredConsent();
+document.querySelectorAll('[data-cookie-settings]').forEach((el) => {
+  el.addEventListener('click', openCookieSettings);
 });
 </script>
 </body>

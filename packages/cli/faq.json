@@ -19,5 +19,6 @@
   {"group": "For managers and auditors", "q": "How accurate are the rules?", "a": "Fixture checks are a regression lock. They are not a field-accuracy number."},
   {"group": "CI", "q": "How do I call the reusable workflow?", "a": "Copy examples/workflows/reusable-caller.yml. One job calls the pinned reusable file."},
   {"group": "CI", "q": "How do I gate changed-line coverage?", "a": "Run coverage-diff on lcov, Cobertura, or JaCoCo with a changed-line list."},
-  {"group": "CI", "q": "How do I audit branch protection offline?", "a": "Run protect on a local policy JSON. It lists bypass paths and exits 2 when unenforced."}
+  {"group": "CI", "q": "How do I audit branch protection offline?", "a": "Run protect on a local policy JSON. It lists bypass paths and exits 2 when unenforced."},
+  {"group": "Security and privacy", "q": "Does the docs site track me?", "a": "Only after you accept cookies. Reject keeps Google tags off. The CLI never tracks."}
 ]

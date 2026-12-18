@@ -25,7 +25,16 @@ PramanaSutra commands do not phone home.
 
 ## What is not collected
 
-No telemetry. No update ping. No account. No cookie on the CLI. The docs site stores a theme choice in `localStorage` on that browser only.
+No telemetry. No update ping. No account. No cookie on the CLI.
+
+## Docs site (GitHub Pages)
+
+The public docs at `https://shahvatsalofficial.github.io/pramanasutra-ai/` are separate from the CLI.
+
+- Theme choice stays in `localStorage` on that browser only.
+- A consent banner asks before any analytics load. Reject keeps Tag Manager and Analytics off.
+- After Accept, the page loads Google Tag Manager (`GTM-P2LD5WSK`) and Google Analytics 4 (`G-CM12Z0ES8R`, stream PramanaSutra AI / `16573878503`).
+- Cookie settings in the footer lets you change the choice. The CLI never loads these tags.
 
 ## Air-gap handoff
 
