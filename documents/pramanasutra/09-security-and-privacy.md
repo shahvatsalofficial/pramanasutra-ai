@@ -32,7 +32,7 @@ intel verify  -->  signature and age
 
 ## What the CLI does not do
 
-- It does not open a socket as part of scan, gate, report or install. (The documentation HTML also does not load a third-party script. `npx` itself uses the network to download the package; that is npm, not the scan.)
+- It does not open a socket as part of scan, gate, report or install. (`npx` itself uses the network to download the package; that is npm, not the scan.)
 - It does not execute the target's tests, package scripts, or binaries.
 - It does not follow symlinks, so a link cannot pull in a directory outside the tree.
 - It does not walk into a path that contains a symlink component during install.
@@ -71,9 +71,13 @@ You can still leak data yourself:
 - If you paste a report or a skill prompt into a hosted model, that provider processes it under their terms. PramanaSutra does not control that.
 - `init` copies skill files into the target. Those files are project content, not telemetry.
 
-The HTML documentation uses `localStorage` only if you toggle the theme, and only in that browser. Search runs on the page. Nothing is sent.
+The HTML documentation uses `localStorage` for the theme toggle and for the cookie consent choice, only in that browser. Search runs on the page. Analytics scripts load only after Accept (see Docs site analytics below).
 
 GitHub Pages serves a copy of the HTML. That is a public site of this public repository. Do not put private audit output into `docs/`.
+
+### Docs site analytics
+
+The GitHub Pages docs site may load Google Tag Manager (`GTM-P2LD5WSK`) and Google Analytics 4 (`G-CM12Z0ES8R`) only after the visitor accepts the cookie banner. Reject leaves both off. Footer **Cookie settings** changes the choice. The offline CLI does not include these tags and does not phone home. Prefer a single GA4 tag path: the page configures `G-CM12Z0ES8R` via `gtag` after consent; do not also fire the same measurement ID from a duplicate GTM tag, or page views will double-count.
 
 ## Residual risk
 

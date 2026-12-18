@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.11 - 2026-12-17
+
+### Added
+- GitHub Pages docs show a cookie consent banner. Accept loads Google Tag Manager (`GTM-P2LD5WSK`) and Google Analytics 4 (`G-CM12Z0ES8R`). Reject keeps both off. Footer Cookie settings changes the choice. The CLI stays offline.
+- `PRIVACY.md` and the security handbook document the docs-site analytics boundary. FAQ: "Does the docs site track me?"
+
+### Changed
+- Service worker cache is `ps-docs-0811` and skips non-origin fetches so Google scripts are not cached.
+- Docs layout: 44px hit targets, safe-area consent sheet, FAQ opens with a height transition where the browser allows it, and a single-column footer under 480px. Brand colours stay the existing teal.
+
 ## 0.8.10 - 2026-12-17
 
 ### Added

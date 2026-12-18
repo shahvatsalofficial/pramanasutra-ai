@@ -12,7 +12,7 @@ Stop shipping on "the tests passed." Get a release decision with proof. Offline.
 [![npm](https://img.shields.io/npm/v/pramanasutra.svg)](https://www.npmjs.com/package/pramanasutra)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-0B5D52)
 
-Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.10. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
+Created by **[Vatsal Shah](https://shahvatsal.com)**. Apache-2.0. Version 0.8.11. [Docs](https://shahvatsalofficial.github.io/pramanasutra-ai/) · [Brand kit](docs/brand/pack/brand-kit.html) · [Playground](https://shahvatsalofficial.github.io/pramanasutra-ai/playground.html)
 
 Trust checks, all local: `doctor --network` (no contacts), `verify-self` (not Sigstore), `npm view pramanasutra --json` for registry provenance. Policy: [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md) · [THREAT_MODEL.md](THREAT_MODEL.md). Logo files are in [docs/brand](docs/brand).
 
@@ -79,7 +79,7 @@ Also: `coverage-diff` for changed-line coverage, `protect` for a local branch-pr
 
 ## FAQ
 
-The same 21 answers as `pramanasutra faq` and the docs.
+The same 22 answers as `pramanasutra faq` and the docs.
 
 | Question | Answer |
 |---|---|
@@ -104,6 +104,7 @@ The same 21 answers as `pramanasutra faq` and the docs.
 | How do I call the reusable workflow? | Copy examples/workflows/reusable-caller.yml. One job calls the pinned reusable file. |
 | How do I gate changed-line coverage? | Run coverage-diff on lcov, Cobertura, or JaCoCo with a changed-line list. |
 | How do I audit branch protection offline? | Run protect on a local policy JSON. It lists bypass paths and exits 2 when unenforced. |
+| Does the docs site track me? | Only after you accept cookies. Reject keeps Google tags off. The CLI never tracks. |
 
 ## Reports
 

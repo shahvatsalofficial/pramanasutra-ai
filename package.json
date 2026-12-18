@@ -1,6 +1,6 @@
 {
   "name": "pramanasutra",
-  "version": "0.8.10",
+  "version": "0.8.11",
   "description": "PramanaSutra AI: open-source AI QA, test automation and release-readiness agent skills for Claude Code, Cursor, Codex, GitHub Copilot and Gemini CLI, plus a keyless, offline, evidence-first CLI.",
   "keywords": [
     "qa",
@@ -67,14 +67,14 @@
     "packaging/keys/release-ed25519.pub.pem"
   ],
   "scripts": {
-    "test": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs tests/release-workflow.test.mjs tests/trust-088.test.mjs tests/completions-089.test.mjs tests/gates-0810.test.mjs",
+    "test": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs tests/release-workflow.test.mjs tests/trust-088.test.mjs tests/completions-089.test.mjs tests/gates-0810.test.mjs tests/docs-analytics-0811.test.mjs",
     "proof": "node scripts/generate-proof.mjs",
     "docs": "node scripts/build-docs.mjs",
     "diagrams": "node scripts/make-diagrams.mjs",
     "release:prep": "node scripts/release-prep.mjs",
     "gate": "node scripts/ci-gate.mjs",
     "quality": "node scripts/quality-check.mjs",
-    "coverage": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test --experimental-test-coverage --test-coverage-include=packages/cli/** --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=85 tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs tests/release-workflow.test.mjs tests/trust-088.test.mjs tests/completions-089.test.mjs tests/gates-0810.test.mjs",
+    "coverage": "node --throw-deprecation --pending-deprecation --import ./scripts/strict-warnings.mjs --test --experimental-test-coverage --test-coverage-include=packages/cli/** --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=85 tests/cli.test.mjs tests/release-pack.test.mjs tests/intel.test.mjs tests/release-workflow.test.mjs tests/trust-088.test.mjs tests/completions-089.test.mjs tests/gates-0810.test.mjs tests/docs-analytics-0811.test.mjs",
     "doctor": "node packages/cli/bin/pramanasutra.mjs doctor",
     "scan:example": "node packages/cli/bin/pramanasutra.mjs scan --path examples/sample-app --out reports/example",
     "gate:example": "node packages/cli/bin/pramanasutra.mjs release-check --path examples/sample-app --out reports/example"
