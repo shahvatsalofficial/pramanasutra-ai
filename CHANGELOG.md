@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Dependabot groups `github/codeql-action` so init, analyze, and upload-sarif update in one pull request. Split updates failed CodeQL with `Loaded a configuration file for version '4.39.6', but running version '4.39.5'`.
+- CodeQL Actions move from 4.39.5 to 4.39.6 on every workflow that pins them.
+- `.github/workflows/dependabot-automerge.yml` merges a Dependabot pull request only when the change stays in `.github`, the version bump is patch or minor, CodeQL pins match, and every check passed. Major updates stay open. The CLI is unchanged.
+
 ## 0.8.11 - 2026-12-17
 
 ### Added
