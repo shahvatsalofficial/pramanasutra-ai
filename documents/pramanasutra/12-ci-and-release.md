@@ -16,7 +16,8 @@
 | `.github/workflows/security.yml` | Dependency review on pull requests, gitleaks over history, zizmor over the workflows | None |
 | `.github/workflows/scorecard.yml` | OpenSSF Scorecard on `main` and weekly. It reports a score; it is not a gate and not a certification | None |
 | `.github/workflows/intel-watch.yml` | Daily `brief` on `fixtures/intel/sample-inventory.json`. Offline. No Slack post | None |
-| `.github/dependabot.yml` | Update PRs for Actions | None |
+| `.github/dependabot.yml` | Update PRs for Actions. `github/codeql-action` updates are grouped so init, analyze, and upload-sarif move together | None |
+| `.github/workflows/dependabot-automerge.yml` | Hourly, and on demand. Merges a Dependabot pull request only when it changes `.github` workflows, stays on a patch or minor version, keeps every CodeQL pin on one commit, and every check has passed. A major update, a split CodeQL pin, or a failed check stays open | None |
 
 `actions/checkout` and `actions/setup-node` are pinned to commit SHAs. Timeouts are 20 minutes. Concurrency cancels a superseded run on the same ref.
 
