@@ -5,7 +5,7 @@ One shared rule file for every AI tool that works on this repository: **Claude C
 ## Read first, in this order
 
 1. This file.
-2. `../steering/pramanasutra.md`: what is true today and what is open. That file sits in the workspace root `steering/` folder, outside this repository. Update it before you stop. Never commit it, and never copy it into ClickUp.
+2. `../steering/pramanasutra.md`: what is true today and what is open. That file sits in the workspace root `steering/` folder, outside this repository. Update it before you stop. Never commit it, and never copy it into JIRA. Track work in JIRA project `OSC` on `https://vatsalshahofficial.atlassian.net` only. Do not use ClickUp. Do not paste steering into JIRA.
 3. [`documents/pramanasutra/13-roadmap-and-status.md`](documents/pramanasutra/13-roadmap-and-status.md): implemented, planned, not claimed.
 4. Only if you release: [CI and release](documents/pramanasutra/12-ci-and-release.md).
 
@@ -67,7 +67,7 @@ Several tools share one repository. Assume another tool, or a person, changed fi
 
 ## Knowledge base
 
-The knowledge base is a steering document, not a ClickUp task and not a committed file.
+The knowledge base is a steering document, not a JIRA issue and not a committed file.
 
 Path, from this repository: `../steering/pramanasutra.md`.
 Path, from the workspace root: `steering/pramanasutra.md`.
@@ -81,7 +81,7 @@ After any change to code, docs, version, publish state, CI, or an open item:
 3. Add one **Log** line: date, tool name, what changed, what was not verified.
 4. Do not put tokens, passwords or customer data in the steering file.
 5. Do not commit `steering/` or `CONTEXT.md`. The workspace `.gitignore` ignores `steering/`. This repository also ignores `CONTEXT.md` and `steering/`.
-6. Do not paste the knowledge base into ClickUp.
+6. Do not paste the knowledge base into JIRA.
 
 ## Traps seen in this repository
 
@@ -91,3 +91,12 @@ After any change to code, docs, version, publish state, CI, or an open item:
 - macOS is not on the required CI matrix: hosted jobs were cancelled in the queue. A cancelled job is not a pass.
 - `scripts/make-diagrams.mjs` contains fixed numbers and a commit id in the results graph. Update them when those facts change.
 - The documentation site is light by default. Dark only through the toggle. Check desktop and 375px after any style change.
+
+## Work tracker and review
+
+- Track work in JIRA project `OSC` only (`https://vatsalshahofficial.atlassian.net`). Do not create, comment, or transition ClickUp tasks. Old ClickUp IDs in history stay as history. Do not paste `steering/` into JIRA.
+- OpenSSF Gold needs a second unrelated contributor and two-person review. On every pull request, request review from `vatsalshah-ai` and `vatsalshah12`. Do not claim OpenSSF Gold. Requesting those two accounts does not by itself prove a second unrelated contributor.
+
+## Terminal timeout
+
+Every terminal command must finish within 1-2 minutes. Split longer work. Stop a hung command at 2 minutes.
