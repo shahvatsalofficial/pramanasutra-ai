@@ -178,3 +178,10 @@ test('coverageDiffReport notes that the runner was not executed', () => {
   assert.equal(report.below, false);
   assert.match(report.note, /was not executed/);
 });
+
+test("weekly status tells gh the repository, since the job has no checkout", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const y = await readFile(new URL("../.github/workflows/weekly-status.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(y, /actions\/checkout/);
+  assert.match(y, /GH_REPO: \$\{\{ github\.repository \}\}/);
+});

@@ -14,6 +14,8 @@ jobs:
       - name: Update the single weekly status issue
         env:
           GH_TOKEN: ${{ github.token }}
+          # No checkout in this job, so gh needs to be told the repository.
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           title="Weekly PramanaSutra status"
